@@ -1,8 +1,7 @@
 <!DOCTYPE html>
 <html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FSAE EV · Simulatore dinamico 4WD / RWD</title>
+<title>FSAE EV · Simulatore dinamico 4WD</title>
 <style>:root{
-  color-scheme: dark;
   --bg:#0b0e12; --panel:#11161c; --panel2:#151b22; --line:#222b35; --line2:#2c3744;
   --txt:#dfe6ee; --dim:#8b99a8; --dim2:#5f6d7c;
   --acc:#3fb6ff; --acc2:#ff6b4a; --ok:#57d38c; --warn:#ffc23d; --bad:#ff5a5a;
@@ -173,9 +172,15 @@ table.tb tr.best td{color:var(--ok)}
 .menu button{display:block;width:100%;text-align:left;background:none;border:0;padding:8px 10px;border-radius:6px;cursor:pointer}
 .menu button:hover{background:#ffffff0a}
 .tooltip-i{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--dim2);color:var(--dim);font-size:10px;margin-left:6px;cursor:help}
+
+.src{display:inline-block;font:600 10px var(--sans);padding:1px 6px;border-radius:8px;margin-left:6px;vertical-align:1px;letter-spacing:.02em}
+.src.tele{background:#57d38c22;color:var(--ok);border:1px solid #57d38c55}
+.src.tvsd{background:#3fb6ff1f;color:var(--acc);border:1px solid #3fb6ff55}
+.src.deriv{background:#c98bff1f;color:#c98bff;border:1px solid #c98bff55}
+.src.stima{background:#ffc23d18;color:var(--warn);border:1px solid #ffc23d55}
 </style></head><body>
 <header>
-  <div class="brand"><div class="logo">EV</div><div>FSAE EV · Simulatore dinamico<small>4WD / RWD · motori in-wheel · modello transitorio a 14 gdl</small></div></div>
+  <div class="brand"><div class="logo">EV</div><div>FSAE EV · Simulatore dinamico<small>4 motori in-wheel · trazione 4WD o posteriore · modello transitorio a 14 gdl · preset FE-02</small></div></div>
   <nav id="nav">
     <button data-v="setup" class="on">1 · Setup</button>
     <button data-v="results" disabled>2 · Risultati</button>
@@ -189,7 +194,6 @@ table.tb tr.best td{color:var(--ok)}
   <div class="menu" id="menu">
     <button id="mSave">💾 Salva setup (.json)</button>
     <button id="mLoad">📂 Carica setup (.json)</button>
-    <button id="mFE02" title="Ferrara Squadra Corse FE-02 (RWD), parametri dai log del 08/11 e 14/11/2026 e tracciato di prova dalla GPS GoPro">🏎️ Setup FE-02</button>
     <button id="mReset">↺ Ripristina valori predefiniti</button>
     <button id="mAbout">ℹ︎ Modello fisico e ipotesi</button>
   </div>
@@ -210,6 +214,7 @@ table.tb tr.best td{color:var(--ok)}
       <div class="grp">Giro <select id="lapSel"></select></div>
       <div class="grp">Confronta con <select id="refSel"><option value="">—</option></select></div>
       <div class="hspace"></div>
+      <button class="btn sm" id="measBtn" title="CSV con colonne t, v e facoltative ax, ay, apps, brake, power, pack_v, pack_i, soc, tm1..tm4, tigbt3/4, rpm1..4, wt3/wt4, pos_e/pos_n">⬆ Importa run misurato</button><input type="file" id="measFile" accept=".csv,.txt" hidden>
       <button class="btn sm" id="csvBtn">⬇ Esporta CSV</button>
     </div>
     <div class="tbody">
@@ -299,26 +304,27 @@ var FSIM = (function () {
     { id: 'skid_r', g: 'event', label: 'Raggio traiettoria skidpad', unit: 'mm', f: 0.001, def: 8550, min: 8000, max: 9500, step: 25, help: 'Il raggio del cerchio interno è di 7,625 m; la vettura percorre una traiettoria vicina ai coni interni.' },
     { id: 'track_hw', g: 'event', label: 'Semi-larghezza della pista', unit: 'm', f: 1, def: 1.75, min: 1.5, max: 3, step: 0.05, help: 'Serve a stimare i coni abbattuti e le uscite di pista: scostamento laterale maggiore della semi-larghezza meno metà carreggiata.' },
     // ---- masse
-    { id: 'm_car', g: 'mass', label: 'Massa vettura (senza accumulatore e pilota)', unit: 'kg', f: 1, def: 160, min: 80, max: 300, step: 1 },
-    { id: 'm_driver', g: 'mass', label: 'Massa pilota', unit: 'kg', f: 1, def: 75, min: 40, max: 120, step: 1 },
+    { id: 'm_car', g: 'mass', label: 'Massa vettura senza pilota', unit: 'kg', f: 1, def: 313.2, min: 80, max: 450, step: 0.1, help: 'Se l\'opzione sotto è disattivata, la massa dell\'accumulatore calcolata dalle celle viene aggiunta a questo valore.' },
+    { id: 'acc_in_mcar', g: 'mass', type: 'bool', label: 'La massa vettura include già l\'accumulatore', def: true },
+    { id: 'm_driver', g: 'mass', label: 'Massa pilota', unit: 'kg', f: 1, def: 79.4, min: 40, max: 120, step: 1 },
     { id: 'acc_ovh', g: 'mass', label: 'Fattore massa accumulatore (massa totale / massa celle)', unit: '–', f: 1, def: 1.45, min: 1.0, max: 2.5, step: 0.01, help: 'Tiene conto di container, BMS, busbar e isolamento. La massa delle celle è calcolata dalla configurazione del pacco.' },
-    { id: 'wf', g: 'mass', label: 'Ripartizione pesi anteriore', unit: '%', f: 0.01, def: 47, min: 35, max: 60, step: 0.5 },
-    { id: 'h_cg', g: 'mass', label: 'Altezza baricentro (veicolo completo)', unit: 'mm', f: 0.001, def: 275, min: 180, max: 400, step: 1 },
-    { id: 'm_u', g: 'mass', label: 'Massa non sospesa per ruota (motore, riduttore, cerchio, pneumatico)', unit: 'kg', f: 1, def: 11, min: 5, max: 20, step: 0.1 },
-    { id: 'h_u', g: 'mass', label: 'Altezza baricentro masse non sospese', unit: 'mm', f: 0.001, def: 203, min: 150, max: 260, step: 1 },
-    { id: 'L', g: 'mass', label: 'Passo', unit: 'mm', f: 0.001, def: 1530, min: 1525, max: 1800, step: 1, help: 'Il regolamento FS richiede un passo minimo di 1525 mm.' },
-    { id: 'tf', g: 'mass', label: 'Carreggiata anteriore', unit: 'mm', f: 0.001, def: 1220, min: 1000, max: 1400, step: 1 },
-    { id: 'tr', g: 'mass', label: 'Carreggiata posteriore', unit: 'mm', f: 0.001, def: 1180, min: 1000, max: 1400, step: 1 },
-    { id: 'Izz', g: 'mass', label: 'Momento d\'inerzia di imbardata (veicolo completo)', unit: 'kg·m²', f: 1, def: 105, min: 40, max: 250, step: 1 },
-    { id: 'Ixx', g: 'mass', label: 'Inerzia di rollio massa sospesa', unit: 'kg·m²', f: 1, def: 28, min: 5, max: 80, step: 1 },
-    { id: 'Iyy', g: 'mass', label: 'Inerzia di beccheggio massa sospesa', unit: 'kg·m²', f: 1, def: 90, min: 20, max: 250, step: 1 },
+    { id: 'wf', g: 'mass', label: 'Ripartizione pesi anteriore', unit: '%', f: 0.01, def: 49, min: 35, max: 60, step: 0.5 },
+    { id: 'h_cg', g: 'mass', label: 'Altezza baricentro (veicolo completo)', unit: 'mm', f: 0.001, def: 382, min: 180, max: 500, step: 1 },
+    { id: 'm_u', g: 'mass', label: 'Massa non sospesa per ruota (motore, riduttore, cerchio, pneumatico)', unit: 'kg', f: 1, def: 15, min: 5, max: 25, step: 0.1 },
+    { id: 'h_u', g: 'mass', label: 'Altezza baricentro masse non sospese', unit: 'mm', f: 0.001, def: 235, min: 150, max: 260, step: 1 },
+    { id: 'L', g: 'mass', label: 'Passo', unit: 'mm', f: 0.001, def: 1555, min: 1525, max: 1800, step: 1, help: 'Il regolamento FS richiede un passo minimo di 1525 mm.' },
+    { id: 'tf', g: 'mass', label: 'Carreggiata anteriore', unit: 'mm', f: 0.001, def: 1355, min: 1000, max: 1500, step: 1 },
+    { id: 'tr', g: 'mass', label: 'Carreggiata posteriore', unit: 'mm', f: 0.001, def: 1300, min: 1000, max: 1500, step: 1 },
+    { id: 'Izz', g: 'mass', label: 'Momento d\'inerzia di imbardata (veicolo completo)', unit: 'kg·m²', f: 1, def: 150, min: 40, max: 250, step: 1 },
+    { id: 'Ixx', g: 'mass', label: 'Inerzia di rollio massa sospesa', unit: 'kg·m²', f: 1, def: 35, min: 5, max: 80, step: 1 },
+    { id: 'Iyy', g: 'mass', label: 'Inerzia di beccheggio massa sospesa', unit: 'kg·m²', f: 1, def: 120, min: 20, max: 250, step: 1 },
     // ---- sospensioni
-    { id: 'k_f', g: 'susp', label: 'Rigidezza molla anteriore', unit: 'N/mm', f: 1000, def: 45, min: 5, max: 150, step: 0.5, slider: true },
-    { id: 'k_r', g: 'susp', label: 'Rigidezza molla posteriore', unit: 'N/mm', f: 1000, def: 50, min: 5, max: 150, step: 0.5, slider: true },
+    { id: 'k_f', g: 'susp', label: 'Rigidezza molla anteriore', unit: 'N/mm', f: 1000, def: 30.7, min: 5, max: 150, step: 0.5, slider: true },
+    { id: 'k_r', g: 'susp', label: 'Rigidezza molla posteriore', unit: 'N/mm', f: 1000, def: 37.8, min: 5, max: 150, step: 0.5, slider: true },
     { id: 'mr_f', g: 'susp', label: 'Motion ratio anteriore (corsa molla / corsa ruota)', unit: '–', f: 1, def: 1.0, min: 0.4, max: 1.5, step: 0.01, help: 'Rigidezza a ruota = k · MR²' },
     { id: 'mr_r', g: 'susp', label: 'Motion ratio posteriore', unit: '–', f: 1, def: 1.0, min: 0.4, max: 1.5, step: 0.01 },
-    { id: 'arb_f', g: 'susp', label: 'Barra antirollio anteriore (rigidezza riferita alla ruota)', unit: 'N/mm', f: 1000, def: 30, min: 0, max: 120, step: 0.5, slider: true },
-    { id: 'arb_r', g: 'susp', label: 'Barra antirollio posteriore (rigidezza riferita alla ruota)', unit: 'N/mm', f: 1000, def: 4, min: 0, max: 120, step: 0.5, slider: true },
+    { id: 'arb_f', g: 'susp', label: 'Barra antirollio anteriore (rigidezza riferita alla ruota)', unit: 'N/mm', f: 1000, def: 0, min: 0, max: 120, step: 0.5, slider: true },
+    { id: 'arb_r', g: 'susp', label: 'Barra antirollio posteriore (rigidezza riferita alla ruota)', unit: 'N/mm', f: 1000, def: 0, min: 0, max: 120, step: 0.5, slider: true },
     { id: 'c_f', g: 'susp', label: 'Smorzamento anteriore (a ruota)', unit: 'N·s/m', f: 1, def: 1900, min: 200, max: 6000, step: 10, slider: true },
     { id: 'c_r', g: 'susp', label: 'Smorzamento posteriore (a ruota)', unit: 'N·s/m', f: 1, def: 2000, min: 200, max: 6000, step: 10, slider: true },
     { id: 'rh_f', g: 'susp', label: 'Altezza da terra anteriore (statica)', unit: 'mm', f: 0.001, def: 35, min: 10, max: 80, step: 0.5, slider: true },
@@ -326,39 +332,41 @@ var FSIM = (function () {
     { id: 'bump_tr', g: 'susp', label: 'Corsa in compressione prima del tampone (a ruota)', unit: 'mm', f: 0.001, def: 25, min: 5, max: 60, step: 0.5 },
     { id: 'rc_f', g: 'susp', label: 'Altezza centro di rollio anteriore', unit: 'mm', f: 0.001, def: 30, min: -50, max: 200, step: 1 },
     { id: 'rc_r', g: 'susp', label: 'Altezza centro di rollio posteriore', unit: 'mm', f: 0.001, def: 30, min: -50, max: 200, step: 1 },
-    { id: 'anti_dive', g: 'susp', label: 'Anti-dive', unit: '%', f: 0.01, def: 15, min: 0, max: 100, step: 1 },
-    { id: 'anti_squat', g: 'susp', label: 'Anti-squat', unit: '%', f: 0.01, def: 15, min: 0, max: 100, step: 1 },
+    { id: 'anti_dive', g: 'susp', label: 'Anti-dive', unit: '%', f: 0.01, def: 16.1, min: 0, max: 100, step: 1 },
+    { id: 'anti_squat', g: 'susp', label: 'Anti-squat', unit: '%', f: 0.01, def: 27.9, min: 0, max: 100, step: 1 },
     { id: 'camb_f', g: 'susp', label: 'Campanatura statica anteriore', unit: '°', f: DEG, def: -1.5, min: -4, max: 1, step: 0.05, slider: true },
     { id: 'camb_r', g: 'susp', label: 'Campanatura statica posteriore', unit: '°', f: DEG, def: -1.5, min: -4, max: 1, step: 0.05, slider: true },
-    { id: 'cg_f', g: 'susp', label: 'Recupero di campanatura con il rollio, anteriore', unit: '°/°', f: 1, def: 0.55, min: 0, max: 1.2, step: 0.01, help: '0 = la ruota rolla con il telaio; 1 = campanatura rispetto al suolo costante.' },
-    { id: 'cg_r', g: 'susp', label: 'Recupero di campanatura con il rollio, posteriore', unit: '°/°', f: 1, def: 0.45, min: 0, max: 1.2, step: 0.01 },
+    { id: 'cg_f', g: 'susp', label: 'Recupero di campanatura con il rollio, anteriore', unit: '°/°', f: 1, def: 0.18, min: 0, max: 1.2, step: 0.01, help: '0 = la ruota rolla con il telaio; 1 = campanatura rispetto al suolo costante.' },
+    { id: 'cg_r', g: 'susp', label: 'Recupero di campanatura con il rollio, posteriore', unit: '°/°', f: 1, def: 0.22, min: 0, max: 1.2, step: 0.01 },
     { id: 'toe_f', g: 'susp', label: 'Convergenza anteriore per ruota (+ chiusa)', unit: '°', f: DEG, def: 0.0, min: -1, max: 1, step: 0.05 },
     { id: 'toe_r', g: 'susp', label: 'Convergenza posteriore per ruota (+ chiusa)', unit: '°', f: DEG, def: 0.1, min: -1, max: 1, step: 0.05 },
     { id: 'ack', g: 'susp', label: 'Geometria Ackermann', unit: '%', f: 0.01, def: 30, min: -100, max: 120, step: 1 },
     { id: 'steer_max', g: 'susp', label: 'Angolo massimo di sterzo alla ruota', unit: '°', f: DEG, def: 28, min: 10, max: 40, step: 0.5 },
     // ---- aero
-    { id: 'ClA', g: 'aero', label: 'Coefficiente di deportanza × area (ClA)', unit: 'm²', f: 1, def: 3.6, min: 0, max: 8, step: 0.05, slider: true },
-    { id: 'CdA', g: 'aero', label: 'Coefficiente di resistenza × area (CdA)', unit: 'm²', f: 1, def: 1.35, min: 0.4, max: 3, step: 0.01, slider: true },
-    { id: 'aero_bal', g: 'aero', label: 'Bilanciamento aerodinamico anteriore', unit: '%', f: 0.01, def: 45, min: 20, max: 70, step: 0.5, slider: true },
+    { id: 'ClA', g: 'aero', label: 'Coefficiente di deportanza × area (ClA)', unit: 'm²', f: 1, def: 2.38, min: 0, max: 8, step: 0.05, slider: true },
+    { id: 'CdA', g: 'aero', label: 'Coefficiente di resistenza × area (CdA)', unit: 'm²', f: 1, def: 1.1, min: 0.4, max: 3, step: 0.01, slider: true },
+    { id: 'aero_bal', g: 'aero', label: 'Bilanciamento aerodinamico anteriore', unit: '%', f: 0.01, def: 56, min: 20, max: 70, step: 0.5, slider: true },
     { id: 'h_cp', g: 'aero', label: 'Altezza centro di pressione (resistenza)', unit: 'mm', f: 0.001, def: 450, min: 100, max: 1200, step: 5 },
     { id: 'aero_rh', g: 'aero', label: 'Sensibilità deportanza all\'altezza da terra', unit: '%/mm', f: 0.01, def: 0.3, min: 0, max: 3, step: 0.05, help: 'Variazione di ClA per ogni mm in meno di altezza media rispetto alla statica (effetto suolo). 0 = disattivata.' },
     { id: 'rho', g: 'aero', label: 'Densità dell\'aria', unit: 'kg/m³', f: 1, def: 1.18, min: 0.9, max: 1.35, step: 0.01 },
     { id: 't_amb', g: 'aero', label: 'Temperatura ambiente', unit: '°C', f: 1, def: 25, min: -5, max: 45, step: 1 },
     // ---- pneumatici
-    { id: 'mu_scale', g: 'tyre', label: 'Scalatura dell\'aderenza (LMUX/LMUY, da banco ad asfalto)', unit: '–', f: 1, def: 1.0, min: 0.3, max: 1.6, step: 0.01, slider: true, help: 'I dati TTC al banco (superficie abrasiva) danno in genere coefficienti di aderenza tra 2,4 e 3. Su asfalto reale si usa di solito un fattore tra 0,6 e 0,7. Con lo pneumatico predefinito lascia 1.' },
-    { id: 'p_tyre', g: 'tyre', label: 'Pressione di gonfiaggio', unit: 'kPa', f: 1000, def: 83, min: 50, max: 140, step: 1, help: 'Viene usata solo se il file .tir contiene NOMPRES e i coefficienti di pressione MF 6.1.' },
-    { id: 'kt', g: 'tyre', label: 'Rigidezza verticale pneumatico', unit: 'N/mm', f: 1000, def: 95, min: 40, max: 250, step: 1, help: 'Se il file .tir contiene VERTICAL_STIFFNESS, quel valore sostituisce questo.' },
-    { id: 'relax', g: 'tyre', label: 'Lunghezza di rilassamento laterale', unit: 'mm', f: 0.001, def: 220, min: 50, max: 600, step: 5 },
-    { id: 'crr', g: 'tyre', label: 'Coefficiente di resistenza al rotolamento', unit: '–', f: 1, def: 0.015, min: 0.005, max: 0.12, step: 0.001, help: 'Valori oltre 0,03 includono anche le resistenze meccaniche misurate in rilascio (riduttori, freni che strisciano, motori trascinati).' },
-    { id: 'r_roll', g: 'tyre', label: 'Raggio di rotolamento effettivo (0 = calcolato dal pneumatico)', unit: 'mm', f: 0.001, def: 0, min: 0, max: 350, step: 0.5, help: 'Raggio misurato (es. da velocità GPS / giri ruota) al carico statico medio. 0 = raggio libero del file .tir meno lo schiacciamento stimato.' },
+    { id: 'tyre_src', g: 'tyre', type: 'sel', label: 'Pneumatico', def: 'pirelli', opts: [['pirelli', 'Pirelli FSAE Slick 185/40 R13 · 9Z0481 MF 6.1 (FE-02)'], ['generic', 'Generico FSAE 10" (MF 6.1 sintetico)'], ['custom', 'File .tir caricato']] },
+    { id: 'mu_scale', g: 'tyre', label: 'Scalatura dell\'aderenza (LMUX/LMUY, da banco ad asfalto)', unit: '–', f: 1, def: 0.7, min: 0.3, max: 1.6, step: 0.01, slider: true, help: 'I dati TTC al banco (superficie abrasiva) danno in genere coefficienti di aderenza tra 2,4 e 3. Su asfalto reale si usa di solito un fattore tra 0,6 e 0,7. Con lo pneumatico predefinito lascia 1.' },
+    { id: 'p_tyre', g: 'tyre', label: 'Pressione di gonfiaggio', unit: 'kPa', f: 1000, def: 125, min: 50, max: 140, step: 1, help: 'Viene usata solo se il file .tir contiene NOMPRES e i coefficienti di pressione MF 6.1.' },
+    { id: 'r_tyre', g: 'tyre', label: 'Raggio indeformato dello pneumatico', unit: 'mm', f: 0.001, def: 235, min: 0, max: 300, step: 0.5, help: '0 = usa UNLOADED_RADIUS del file .tir. FE-02: raggio di rotolamento misurato 231 mm.' },
+    { id: 'kt', g: 'tyre', label: 'Rigidezza verticale pneumatico', unit: 'N/mm', f: 1000, def: 75.8, min: 40, max: 250, step: 1, help: 'Se il file .tir contiene VERTICAL_STIFFNESS, quel valore sostituisce questo.' },
+    { id: 'relax', g: 'tyre', label: 'Lunghezza di rilassamento laterale', unit: 'mm', f: 0.001, def: 540, min: 50, max: 600, step: 5 },
+    { id: 'crr', g: 'tyre', label: 'Coefficiente di resistenza al rotolamento', unit: '–', f: 1, def: 0.01, min: 0.005, max: 0.04, step: 0.001 },
+    { id: 'f_mech', g: 'tyre', label: 'Resistenza meccanica costante (riduttori, cuscinetti, pinze, motori non trainanti)', unit: 'N', f: 1, def: 230, min: 0, max: 600, step: 5, help: 'Si ricava dalla prova di rilascio (coastdown), sottraendo rotolamento e aerodinamica. FE-02: circa 300 N totali misurati tra 10 e 40 km/h.' },
     // ---- powertrain
-    { id: 'drive', g: 'pt', type: 'sel', label: 'Trazione', def: 'awd', opts: [['awd', 'Integrale – 4 motori'], ['rwd', 'Posteriore – 2 motori posteriori (anteriori trascinati, inverter spenti)']], help: 'Con la trazione posteriore i motori anteriori non erogano coppia né rigenerano, ma ruotano con le ruote (inerzia inclusa).' },
+    { id: 'drive', g: 'pt', type: 'sel', label: 'Ruote trainanti', def: 'rwd', opts: [['rwd', 'Solo posteriori (motori anteriori non trainanti)'], ['awd', '4WD: 4 motori trainanti']] },
     { id: 'motor_src', g: 'pt', type: 'sel', label: 'Curva dei motori', def: 'param', opts: [['param', 'Parametrica (coppia costante + potenza costante)'], ['custom', 'Importata da CSV']] },
-    { id: 't_peak', g: 'pt', label: 'Coppia di picco del motore', unit: 'N·m', f: 1, def: 21, min: 5, max: 60, step: 0.1 },
-    { id: 'n_base', g: 'pt', label: 'Velocità base (inizio deflussaggio)', unit: 'rpm', f: Math.PI / 30, def: 14000, min: 2000, max: 25000, step: 100 },
+    { id: 't_peak', g: 'pt', label: 'Coppia massima del motore (limite impostato)', unit: 'N·m', f: 1, def: 10.9, min: 5, max: 60, step: 0.1 },
+    { id: 'n_base', g: 'pt', label: 'Velocità base (inizio deflussaggio)', unit: 'rpm', f: Math.PI / 30, def: 16000, min: 2000, max: 25000, step: 100 },
     { id: 'n_max', g: 'pt', label: 'Velocità massima motore', unit: 'rpm', f: Math.PI / 30, def: 20000, min: 3000, max: 30000, step: 100 },
     { id: 'v_curve', g: 'pt', label: 'Tensione DC di riferimento della curva', unit: 'V', f: 1, def: 540, min: 100, max: 600, step: 1, help: 'La velocità base viene scalata in proporzione a Vpacco/Vrif: con la tensione che cala, il deflussaggio inizia prima.' },
-    { id: 'gear', g: 'pt', label: 'Rapporto di riduzione epicicloidale', unit: ':1', f: 1, def: 13.0, min: 4, max: 25, step: 0.05, slider: true },
+    { id: 'gear', g: 'pt', label: 'Rapporto di riduzione epicicloidale', unit: ':1', f: 1, def: 14.5, min: 4, max: 25, step: 0.05, slider: true },
     { id: 'eta_g', g: 'pt', label: 'Rendimento riduttore', unit: '%', f: 0.01, def: 96, min: 80, max: 100, step: 0.1 },
     { id: 'p_lim', g: 'pt', label: 'Limite di potenza all\'accumulatore (FS: 80 kW)', unit: 'kW', f: 1000, def: 80, min: 10, max: 160, step: 1, slider: true },
     { id: 'p_endu', g: 'pt', label: 'Limite di potenza in endurance (gestione energia)', unit: 'kW', f: 1000, def: 65, min: 10, max: 160, step: 1, slider: true, help: 'Molte squadre riducono la potenza in endurance per arrivare al traguardo con energia e temperature entro i limiti.' },
@@ -367,31 +375,31 @@ var FSIM = (function () {
     { id: 'k_fe2', g: 'pt', label: 'Perdite ventilazione e quadratiche', unit: 'W/krpm²', f: 1, def: 0.8, min: 0, max: 10, step: 0.05 },
     { id: 'eta_inv', g: 'pt', label: 'Rendimento inverter', unit: '%', f: 0.01, def: 98, min: 85, max: 100, step: 0.1 },
     { id: 'j_rot', g: 'pt', label: 'Inerzia rotore motore', unit: 'kg·cm²', f: 1e-4, def: 2.7, min: 0, max: 50, step: 0.1 },
-    { id: 'j_whl', g: 'pt', label: 'Inerzia ruota + riduttore (lato ruota)', unit: 'kg·m²', f: 1, def: 0.22, min: 0.05, max: 1, step: 0.01 },
+    { id: 'j_whl', g: 'pt', label: 'Inerzia ruota + riduttore (lato ruota)', unit: 'kg·m²', f: 1, def: 0.37, min: 0.05, max: 1, step: 0.01 },
     { id: 'p_lv', g: 'pt', label: 'Assorbimento ausiliari (pompe, ventole, elettronica)', unit: 'W', f: 1, def: 450, min: 0, max: 3000, step: 10 },
-    { id: 'regen', g: 'pt', type: 'bool', label: 'Frenata rigenerativa', def: true },
+    { id: 'regen', g: 'pt', type: 'bool', label: 'Frenata rigenerativa', def: false },
     { id: 'regen_t', g: 'pt', label: 'Coppia massima rigenerativa (% del picco)', unit: '%', f: 0.01, def: 100, min: 0, max: 100, step: 1 },
-    { id: 'regen_p', g: 'pt', label: 'Potenza massima rigenerativa', unit: 'kW', f: 1000, def: 40, min: 0, max: 120, step: 1 },
-    { id: 'bias', g: 'pt', label: 'Ripartizione della frenata idraulica anteriore', unit: '%', f: 0.01, def: 65, min: 40, max: 85, step: 0.5, slider: true },
+    { id: 'regen_p', g: 'pt', label: 'Potenza massima rigenerativa', unit: 'kW', f: 1000, def: 30, min: 0, max: 120, step: 1 },
+    { id: 'bias', g: 'pt', label: 'Ripartizione della frenata idraulica anteriore', unit: '%', f: 0.01, def: 58, min: 40, max: 85, step: 0.5, slider: true },
     // ---- batteria
-    { id: 'n_s', g: 'batt', label: 'Celle in serie (S)', unit: '–', f: 1, def: 140, min: 20, max: 200, step: 1, slider: true },
-    { id: 'n_p', g: 'batt', label: 'Celle in parallelo (P)', unit: '–', f: 1, def: 4, min: 1, max: 20, step: 1, slider: true },
-    { id: 'c_ah', g: 'batt', label: 'Capacità cella', unit: 'Ah', f: 1, def: 4.2, min: 0.5, max: 60, step: 0.05 },
-    { id: 'v_cmax', g: 'batt', label: 'Tensione massima cella', unit: 'V', f: 1, def: 4.2, min: 3, max: 4.4, step: 0.01 },
+    { id: 'n_s', g: 'batt', label: 'Celle in serie (S)', unit: '–', f: 1, def: 144, min: 20, max: 200, step: 1, slider: true },
+    { id: 'n_p', g: 'batt', label: 'Celle in parallelo (P)', unit: '–', f: 1, def: 3, min: 1, max: 20, step: 1, slider: true },
+    { id: 'c_ah', g: 'batt', label: 'Capacità cella', unit: 'Ah', f: 1, def: 5.0, min: 0.5, max: 60, step: 0.05 },
+    { id: 'v_cmax', g: 'batt', label: 'Tensione massima cella', unit: 'V', f: 1, def: 4.15, min: 3, max: 4.4, step: 0.01 },
     { id: 'v_cmin', g: 'batt', label: 'Tensione minima operativa cella', unit: 'V', f: 1, def: 3.0, min: 2, max: 3.6, step: 0.01 },
-    { id: 'r0', g: 'batt', label: 'Resistenza interna ohmica R0 (cella)', unit: 'mΩ', f: 1e-3, def: 9, min: 0.2, max: 80, step: 0.1 },
+    { id: 'r0', g: 'batt', label: 'Resistenza interna ohmica R0 (cella)', unit: 'mΩ', f: 1e-3, def: 10, min: 0.2, max: 80, step: 0.1 },
     { id: 'r1', g: 'batt', label: 'Resistenza di polarizzazione R1 (cella)', unit: 'mΩ', f: 1e-3, def: 4, min: 0, max: 80, step: 0.1 },
     { id: 'tau1', g: 'batt', label: 'Costante di tempo R1·C1', unit: 's', f: 1, def: 25, min: 1, max: 200, step: 1 },
-    { id: 'i_dis', g: 'batt', label: 'Corrente massima di scarica (cella)', unit: 'A', f: 1, def: 45, min: 1, max: 300, step: 1 },
-    { id: 'i_chg', g: 'batt', label: 'Corrente massima di carica rigenerativa (cella)', unit: 'A', f: 1, def: 12, min: 0, max: 200, step: 0.5 },
-    { id: 'm_cell', g: 'batt', label: 'Massa cella', unit: 'g', f: 1e-3, def: 70, min: 10, max: 1500, step: 1 },
+    { id: 'i_dis', g: 'batt', label: 'Corrente massima di scarica (cella)', unit: 'A', f: 1, def: 60, min: 1, max: 300, step: 1 },
+    { id: 'i_chg', g: 'batt', label: 'Corrente massima di carica rigenerativa (cella)', unit: 'A', f: 1, def: 20, min: 0, max: 200, step: 0.5 },
+    { id: 'm_cell', g: 'batt', label: 'Massa cella', unit: 'g', f: 1e-3, def: 69, min: 10, max: 1500, step: 1 },
     { id: 'cp_cell', g: 'batt', label: 'Calore specifico cella', unit: 'J/kg·K', f: 1, def: 950, min: 500, max: 1500, step: 10 },
     { id: 'ha_cell', g: 'batt', label: 'Raffreddamento celle (h·A per cella)', unit: 'W/K', f: 1, def: 0.15, min: 0, max: 1, step: 0.001, help: 'Conduttanza equivalente cella→aria/liquido. Se è 0 la cella si considera adiabatica.' },
     { id: 'soc0', g: 'batt', label: 'Stato di carica iniziale', unit: '%', f: 0.01, def: 100, min: 10, max: 100, step: 1, slider: true },
     { id: 't_cell0', g: 'batt', label: 'Temperatura iniziale celle', unit: '°C', f: 1, def: 30, min: 0, max: 55, step: 1 },
     { id: 't_cell_max', g: 'batt', label: 'Temperatura massima celle (FS: 60 °C)', unit: '°C', f: 1, def: 60, min: 40, max: 80, step: 1 },
     // ---- raffreddamento
-    { id: 'cool_layout', g: 'cool', type: 'sel', label: 'Layout del circuito', def: 'two_lr', opts: [['one_series', '1 circuito: pompa → inverter → 4 motori in serie → radiatori'], ['one_par', '1 circuito: pompa → inverter → 4 motori in parallelo → radiatori'], ['two_lr', '2 circuiti (sinistro/destro): pompa → inverter → motore ant. → motore post. → radiatore'], ['two_fr', '2 circuiti (anteriore/posteriore): pompa → inverter → motore sx → motore dx → radiatore']] },
+    { id: 'cool_layout', g: 'cool', type: 'sel', label: 'Layout del circuito', def: 'two_fr_inv', opts: [['one_series', '1 circuito: pompa → inverter → 4 motori in serie → radiatori'], ['one_par', '1 circuito: pompa → inverter → 4 motori in parallelo → radiatori'], ['two_lr', '2 circuiti (sinistro/destro): pompa → inverter → motore ant. → motore post. → radiatore'], ['two_fr', '2 circuiti (anteriore/posteriore): pompa → inverter → motore sx → motore dx → radiatore'], ['two_fr_inv', '2 circuiti: anteriore con i 4 inverter e i motori anteriori, posteriore con i soli motori posteriori']] },
     { id: 'cool_order', g: 'cool', type: 'sel', label: 'Ordine dei componenti', def: 'inv_first', opts: [['inv_first', 'Inverter prima dei motori (consigliato)'], ['mot_first', 'Motori prima dell\'inverter']] },
     { id: 'n_rad', g: 'cool', label: 'Radiatori per circuito (in parallelo lato aria)', unit: '–', f: 1, def: 1, min: 1, max: 4, step: 1 },
     { id: 'a_rad', g: 'cool', label: 'Area frontale per radiatore', unit: 'cm²', f: 1e-4, def: 900, min: 100, max: 4000, step: 10, slider: true },
@@ -399,7 +407,7 @@ var FSIM = (function () {
     { id: 'k_ram', g: 'cool', label: 'Efficienza della presa d\'aria (v_aria / v_veicolo)', unit: '–', f: 1, def: 0.4, min: 0.05, max: 1, step: 0.01 },
     { id: 'fan_v', g: 'cool', label: 'Velocità aria con ventola accesa', unit: 'm/s', f: 1, def: 4.5, min: 0, max: 15, step: 0.1 },
     { id: 'fan_on', g: 'cool', label: 'Soglia di accensione della ventola (liquido)', unit: '°C', f: 1, def: 40, min: 20, max: 80, step: 1 },
-    { id: 'flow', g: 'cool', label: 'Portata pompa per circuito', unit: 'L/min', f: 1 / 60000, def: 10, min: 1, max: 40, step: 0.5, slider: true },
+    { id: 'flow', g: 'cool', label: 'Portata pompa per circuito', unit: 'L/min', f: 1 / 60000, def: 14, min: 1, max: 40, step: 0.5, slider: true },
     { id: 'glycol', g: 'cool', label: 'Glicole nel liquido', unit: '%', f: 0.01, def: 0, min: 0, max: 60, step: 1, help: 'Il regolamento FS ammette per motori e componenti HV solo acqua pura oppure olio.' },
     { id: 'v_cool', g: 'cool', label: 'Volume di liquido per circuito', unit: 'L', f: 0.001, def: 1.4, min: 0.3, max: 6, step: 0.1 },
     { id: 'ua_mot', g: 'cool', label: 'Conduttanza camicia motore → liquido', unit: 'W/K', f: 1, def: 55, min: 5, max: 300, step: 1 },
@@ -416,14 +424,46 @@ var FSIM = (function () {
     // ---- controlli
     { id: 'aggr', g: 'ctrl', label: 'Sfruttamento del limite da parte del pilota', unit: '%', f: 0.01, def: 94, min: 60, max: 102, step: 0.5, slider: true, help: 'Frazione del limite quasi-statico di aderenza usata per costruire il profilo di velocità obiettivo.' },
     { id: 'preview', g: 'ctrl', label: 'Tempo di preview del pilota', unit: 's', f: 1, def: 0.3, min: 0.15, max: 1.2, step: 0.01 },
-    { id: 'tv_on', g: 'ctrl', type: 'bool', label: 'Torque vectoring (controllo della velocità di imbardata)', def: true },
+    { id: 'tv_on', g: 'ctrl', type: 'bool', label: 'Torque vectoring (controllo della velocità di imbardata)', def: false },
     { id: 'tv_kp', g: 'ctrl', label: 'Guadagno torque vectoring', unit: 'N·m/(°/s)', f: 180 / Math.PI, def: 25, min: 0, max: 200, step: 1 },
-    { id: 'tv_k', g: 'ctrl', label: 'Gradiente di sottosterzo del riferimento', unit: '°/g', f: DEG / G, def: 0.3, min: -1, max: 3, step: 0.05 },
+    { id: 'tv_k', g: 'ctrl', label: 'Gradiente di sottosterzo del riferimento', unit: '°/g', f: DEG / G, def: 1.8, min: -1, max: 4, step: 0.05 },
     { id: 'tv_max', g: 'ctrl', label: 'Momento imbardante massimo del TV', unit: 'N·m', f: 1, def: 1500, min: 0, max: 4000, step: 50 },
     { id: 'tc_on', g: 'ctrl', type: 'bool', label: 'Controllo di trazione / ABS (per ruota)', def: true },
     { id: 'tc_slip', g: 'ctrl', label: 'Slittamento obiettivo TC/ABS', unit: '%', f: 0.01, def: 0, min: 0, max: 30, step: 0.5, help: '0 = slittamento di picco ricavato automaticamente dal modello di pneumatico.' },
     { id: 'dt', g: 'ctrl', label: 'Passo di integrazione', unit: 'ms', f: 1e-3, def: 1.0, min: 0.25, max: 2, step: 0.25, help: 'Con 0,5 ms la precisione è maggiore, ma la simulazione è circa due volte più lenta.' }
   ];
+  // provenienza dei valori predefiniti (preset FE-02)
+  // provenienza: tele = telemetria nov. 2026 · tvsd = documento FSG26 TVSD · deriv = calcolato da dati TVSD · stima = ipotesi
+  const SRC = {
+    m_car: ['tvsd', 'TVSD: carichi statici senza pilota 80,6 + 77 + 75,6 + 80 = 313,2 kg (la taratura dalla telemetria dava 300,9 kg)'], m_driver: ['tele', 'Telemetria FE-02: 79,4 kg'], acc_in_mcar: ['tvsd', 'I 313,2 kg sono la vettura completa'],
+    wf: ['stima', 'Pesata TVSD senza pilota: 50,3 % ant. Con il pilota stimato al 42 % del passo si ottiene circa il 49 %. Il TVSD dichiara anche 53/47: da verificare con una pesata con pilota'],
+    h_cg: ['tvsd', 'TVSD: 382 mm'], m_u: ['tvsd', 'TVSD: 15 kg per angolo'], h_u: ['deriv', 'Raggio dello pneumatico'],
+    L: ['deriv', 'Misurato sulla vista laterale e dall\'alto del TVSD (scala: pneumatico Ø 478 mm), ±3 %'], tf: ['deriv', 'Misurata sulla vista dall\'alto del TVSD, ±5 %'], tr: ['deriv', 'Misurata sulla vista dall\'alto del TVSD, ±5 %'],
+    Izz: ['stima', 'm·(L² + t²)/12 × 1,1'], Ixx: ['stima', 'Valore tipico scalato sulla massa'], Iyy: ['stima', 'Valore tipico scalato sulla massa'],
+    k_f: ['deriv', 'Dalla frequenza di scuotimento TVSD 2,61 Hz (con MR = 1 e rigidezza pneumatico 75,8 N/mm dal .tir Pirelli)'], k_r: ['deriv', 'Dalla frequenza di scuotimento TVSD 2,74 Hz (con MR = 1 e rigidezza pneumatico 75,8 N/mm dal .tir Pirelli)'],
+    tyre_src: ['tvsd', 'Pirelli 9Z0481 MF 6.1, file .tir fornito dal team'], kt: ['tvsd', '.tir Pirelli: VERTICAL_STIFFNESS 75 832 N/m'], relax: ['deriv', '.tir Pirelli: rigidezza di deriva ≈ 36,7 kN/rad / rigidezza laterale 67,8 kN/m ≈ 0,54 m'],
+    j_whl: ['deriv', '.tir Pirelli: IYY dello pneumatico 0,30 kg·m², più cerchio e uscita riduttore (stima)'], crr: ['tvsd', '.tir Pirelli: QSY1 = 0,01'],
+    mu_scale: ['stima', 'Il .tir è misurato su carta abrasiva (Safety Walk). Su asfalto si usa di solito un fattore tra 0,6 e 0,75: taralo con lo skidpad reale'],
+    arb_f: ['deriv', 'Con le sole molle il gradiente di rollio è circa 1,3 °/g; il TVSD indica circa 1,5 °/g: nessuna barra necessaria'], arb_r: ['deriv', 'Vedi barra anteriore'],
+    anti_dive: ['tvsd', 'TVSD: 16,1 %'], anti_squat: ['tvsd', 'TVSD: 27,9 %'],
+    cg_f: ['deriv', 'TVSD: 0,01529 °/mm × corsa ruota per grado di rollio'], cg_r: ['deriv', 'TVSD: 0,019 °/mm × corsa ruota per grado di rollio'],
+    ClA: ['deriv', 'TVSD: 720 N a 80 km/h (ρ = 1,225)'], CdA: ['deriv', 'TVSD: 334 N a 80 km/h (ρ = 1,225)'], aero_bal: ['tvsd', 'TVSD: 56 % ant. a 80 km/h'],
+    r_tyre: ['tele', 'Pirelli 185/40 R13: 239 mm nominali; rotolamento misurato 231 mm'], p_tyre: ['tvsd', 'TVSD: 1,25 / 1,22 bar'],
+    f_mech: ['deriv', 'Telemetria: rilascio ≈ 300 N tra 10 e 40 km/h, meno rotolamento (QSY1 del .tir) e resistenza aerodinamica TVSD'],
+    drive: ['tele', 'Test di novembre: trainano solo INV3/INV4. La vettura di progetto è 4WD (vedi preset TVSD)'], t_peak: ['tele', 'Test: limite di 10,9 N·m per motore. Il motore AMK arriva a 21 N·m / 35 kW (TVSD)'],
+    n_base: ['deriv', 'TVSD: 35 kW di picco con 21 N·m → 16 000 rpm (anche punto di massimo rendimento)'], n_max: ['tvsd', 'TVSD: 1379 rpm alla ruota × 14,5 = 20 000 rpm'], gear: ['tvsd', 'TVSD: epicicloidale a due stadi 14,5:1'],
+    eta_g: ['tvsd', 'TVSD: rendimento del riduttore > 95 %'], regen: ['tele', 'Test: rigenerazione disattivata (di progetto 30 kW)'], regen_p: ['tvsd', 'TVSD: 30 kW'],
+    bias: ['tvsd', 'TVSD: 58 % ant. Coerente con i bloccaggi posteriori già a circa 0,3 g visti in telemetria'],
+    n_s: ['tvsd', 'TVSD: 144S3P Molicel P50B'], n_p: ['tvsd', 'TVSD: 144S3P'], c_ah: ['tvsd', 'Molicel P50B: 5,0 Ah'], v_cmax: ['tvsd', 'TVSD: carica limitata a 4,15 V per cella (600 V)'],
+    r0: ['stima', 'Molicel P50B: valore tipico di resistenza interna DC; verificalo sulla scheda tecnica o con una prova a impulsi'], m_cell: ['stima', 'Molicel P50B: circa 69–70 g'], i_dis: ['stima', 'Molicel P50B: 60 A in continuo'], i_chg: ['deriv', 'TVSD: 30 kW di rigenerazione / 518 V / 3 celle in parallelo ≈ 19 A per cella'],
+    cool_layout: ['tvsd', 'TVSD: 2 circuiti, 1 per asse anteriore + inverter, 1 per asse posteriore'], flow: ['tvsd', 'TVSD: 14 L/min per circuito'],
+    tv_on: ['tele', 'Test: la VCU invia un\'unica richiesta di coppia. Di progetto: TV con regolatore PI sull\'imbardata'], tv_k: ['tvsd', 'TVSD: gradiente di sottosterzo 1,8 °/g']
+  };
+  const PRESETS = {
+    fe02: { name: 'FE-02 · configurazione dei test di nov. 2026 (trazione posteriore, 10,9 N·m)', values: {} },
+    fe02_tvsd: { name: 'FE-02 · configurazione di progetto TVSD (4WD, 21 N·m / 35 kW, rigenerazione 30 kW, TV, endurance a 40 kW)', values: { drive: 'awd', t_peak: 21, regen: true, tv_on: true, p_endu: 40 } },
+    generic: { name: 'Generico FSAE EV 4WD con aerodinamica', values: { L: 1530, tf: 1220, tr: 1180, wf: 47, h_cg: 275, m_car: 300.9, m_u: 11, h_u: 203, Izz: 105, Ixx: 28, Iyy: 90, k_f: 45, k_r: 50, arb_f: 30, arb_r: 4, anti_dive: 15, anti_squat: 15, cg_f: 0.55, cg_r: 0.45, ClA: 0, CdA: 0.8, aero_bal: 45, f_mech: 220, r_tyre: 235, p_tyre: 83, n_s: 140, n_p: 4, c_ah: 4.2, v_cmax: 4.2, r0: 9, m_cell: 70, i_dis: 45, i_chg: 12, regen_p: 40, bias: 65, flow: 10, tv_k: 0.3, n_base: 16000, cool_layout: 'two_lr', m_car: 160, acc_in_mcar: false, m_driver: 75, drive: 'awd', t_peak: 21, n_base: 14000, gear: 13, r_tyre: 0, regen: true, f_mech: 0, ClA: 3.6, CdA: 1.35, tv_on: true, tyre_src: 'generic', mu_scale: 1, kt: 95, relax: 220, j_whl: 0.22, crr: 0.015, k_f: 45, k_r: 50 } }
+  };
   function defaults() { const p = {}; for (const s of SCHEMA) p[s.id] = s.def; return p; }
   // converte un set di parametri visualizzati in SI
   function toSI(disp) {
@@ -467,6 +507,8 @@ var FSIM = (function () {
     RBX1: 13, RBX2: 9.7, RBX3: 0, RCX1: 1.0, REX1: -0.3, REX2: 0, RHX1: 0,
     RBY1: 10.6, RBY2: 7.8, RBY3: 0, RBY4: 0, RCY1: 1.0, REY1: -0.2, REY2: 0, RHY1: 0, RHY2: 0, RVY1: 0, RVY2: 0, RVY3: 0, RVY4: 0, RVY5: 0, RVY6: 0
   };
+  // Pirelli FSAE Slick 185/40 R13 (9Z0481, MF 6.1, misura MI19 01080) – fornito da Ferrara Squadra Corse
+  const PIRELLI_TIR_TEXT = "[MDI_HEADER]\nFILE_TYPE                = 'tir'\nFILE_VERSION             = 3.0\nFILE_FORMAT              = 'ASCII'\n!\n! FILE_NAME :         9Z0481_MF61\n! TIRE_VERSION :      MF-Tyre/MF-Swift 6.1\n! MF-TOOL TEMPLATE :  TNO_mfswift61          $Revision: 1.12 $\n! COMMENT :           Tire                     FSAE Slick\n! COMMENT :           Manufacturer             Pirelli\n! COMMENT :           Measurement ID           MI19 01080 01 01\n! COMMENT :           Nom. section width (m)   0.185\n! COMMENT :           Nom. aspect ratio  (-)   0.4\n! COMMENT :           Rim radius         (m)   0.1651\n! COMMENT :           Test speed       (m/s)   27.7778\n! COMMENT :           Road surface             Safety Walk Paper\n! COMMENT :           Road condition           Dry\n! COMMENT :           Road curvature   (1/m)   0.0\n! DATESTAMP :         05-Feb-2020\n! Generated by :      Fitting by Vehicle Modeling Group (zucchja001 2.1.0) - Property of Pirelli Tyres\n! Pirelli Code :      0  1  1  1  0  1  -  0  0  0  0  0  1\n!\n!\n$----------------------------------------------------------------units\n[UNITS]\nLENGTH                   = 'meter'\nFORCE                    = 'newton'\nANGLE                    = 'radians'\nMASS                     = 'kg'\nTIME                     = 'second'\n$----------------------------------------------------------------model\n[MODEL]\nPROPERTY_FILE_FORMAT     = 'MF-TYRE'\nTYPE                     = 'CAR'\nFITTYP                   = 61                  $Magic Formula Version number\nTYRESIDE                 = 'Right'             \nLONGVL                   = 27.7778             $Nominal speed\nVXLOW                    = 1                   $Lower boundary of slip calculation\nROAD_INCREMENT           = 0.01                $Increment in road sampling\nROAD_DIRECTION           = 1                   $Direction of travelled distance\n!\n! The next lines are only used by ADAMS and ignored by other MBS codes\n!\n! USE_MODE specifies the type of calculation performed:\n!       0: Fz only, no Magic Formula evaluation\n!       1: Fx,My only\n!       2: Fy,Mx,Mz only\n!       3: Fx,Fy,Mx,My,Mz uncombined force/moment calculation\n!       4: Fx,Fy,Mx,My,Mz combined force/moment calculation\n!       5: Fx,Fy,Mx,My,Mz combined force/moment calculation + turnslip\n!      +0: steady state behaviour\n!     +10: including relaxation behaviour\n!     +20: including relaxation behaviour (nonlinear)\n!     +30: including rigid ring dynamics\n!    +100: smooth road contact\n!    +200: smooth road contact (circular cross section, motorcycles)\n!    +400: road contact for 2D roads (using travelled distance)\n!    +500: road contact for 3D roads\n!\n!  example: USE_MODE = 434 implies:\n!    -combined slip \n!    -rigid ring dynamics\n!    -road contact for 2D roads\n!\nPROPERTY_FILE_FORMAT     = 'USER'\nUSER_SUB_ID              = 815\nN_TIRE_STATES            = 4\nUSE_MODE                 = 114                 $Tyre use switch (ADAMS only)\nHMAX_LOCAL               = 2.5E-4              $Local integration time step (ADAMS only)\nTIME_SWITCH_INTEG        = 0.1                 $Time when local integrator is activated (ADAMS only)\n$-----------------------------------------------------------dimensions\n[DIMENSION]\nUNLOADED_RADIUS          = 0.2391              $Free tyre radius\nWIDTH                    = 0.185               $Nominal section width of the tyre\nASPECT_RATIO             = 0.4                 $Nominal aspect ratio\nRIM_RADIUS               = 0.1651              $Nominal rim radius\nRIM_WIDTH                = 0.1524              $Rim width\n$-------------------------------------------------operating conditions\n[OPERATING_CONDITIONS]\nINFLPRES                 = 125000              $Tyre inflation pressure\nNOMPRES                  = 125000              $Nominal tyre inflation pressure\n$----------------------------------------------------------------inertia\n[INERTIA]\nMASS                     = 6.4658              $Tyre Mass\nIXX                      = 0.17175             $Tyre diametral moment of inertia\nIYY                      = 0.3046              $Tyre polar moment of inertia\nBELT_MASS                = 4.5633              $Belt mass\nBELT_IXX                 = 0.1445              $Belt diametral moment of inertia\nBELT_IYY                 = 0.17719             $Belt polar moment of inertia\nGRAVITY                  = -9.81               $Gravity acting on belt in Z direction\n$------------------------------------------------------------vertical\n[VERTICAL]\nFNOMIN                   = 1000                $Nominal wheel load\nVERTICAL_STIFFNESS       = 75831.641           $Tyre vertical stiffness\nVERTICAL_DAMPING         = 50                  $Tyre vertical damping\nMC_CONTOUR_A             = 0.5                 $Motorcycle contour ellips A\nMC_CONTOUR_B             = 0.5                 $Motorcycle contour ellips B\nBREFF                    = 7.2013              $Low load stiffness e.r.r.\nDREFF                    = 0.50077             $Peak value of e.r.r.\nFREFF                    = 0.052621            $High load stiffness e.r.r.\nQ_RE0                    = 1.0246              $Ratio of free tyre radius with nominal tyre radius\nQ_V1                     = 0                   $Tyre radius increase with speed\nQ_V2                     = 0                   $Vertical stiffness increase with speed\nQ_FZ2                    = 0.0001              $Quadratic term in load vs. deflection\nQ_FCX                    = 0.065472            $Longitudinal force influence on vertical stiffness\nQ_FCY                    = 0.19039             $Lateral force influence on vertical stiffness\nQ_CAM                    = 0                   $Stiffness reduction due to camber\nPFZ1                     = 0.5459              $Pressure effect on vertical stiffness\nBOTTOM_OFFST             = 0.01                $Distance to rim when bottoming starts to occur\nBOTTOM_STIFF             = 2000000             $Vertical stiffness of bottomed tyre\n$-------------------------------------------------------------structural\n[STRUCTURAL]\nLONGITUDINAL_STIFFNESS   = 121330.6257         $Tyre overall longitudinal stiffness\nLATERAL_STIFFNESS        = 67795.5646          $Tyre overall lateral stiffness\nYAW_STIFFNESS            = 2018.2055           $Tyre overall yaw stiffness\nFREQ_LONG                = 49.329              $Undamped frequency fore/aft and vertical mode\nFREQ_LAT                 = 40.6285             $Undamped frequency lateral mode\nFREQ_YAW                 = 36.8461             $Undamped frequency yaw and camber mode\nFREQ_WINDUP              = 42.3721             $Undamped frequency wind-up mode\nDAMP_LONG                = 0.04                $Dimensionless damping fore/aft and vertical mode\nDAMP_LAT                 = 0.04                $Dimensionless damping lateral mode\nDAMP_YAW                 = 0.04                $Dimensionless damping yaw and camber mode\nDAMP_WINDUP              = 0.04                $Dimensionless damping wind-up mode\nDAMP_RESIDUAL            = 0.002               $Residual damping (proportional to stiffness)\nDAMP_VLOW                = 0.001               $Additional low speed damping (proportional to stiffness)\nQ_BVX                    = 0                   $Load and speed influence on in-plane translation stiffness\nQ_BVT                    = 0                   $Load and speed influence on in-plane rotation stiffness\nPCFX1                    = 0                   $Tyre overall longitudinal stiffness vertical deflection dependency linear term\nPCFX2                    = 0                   $Tyre overall longitudinal stiffness vertical deflection dependency quadratic term\nPCFX3                    = 0                   $Tyre overall longitudinal stiffness pressure dependency\nPCFY1                    = -0.074019           $Tyre overall lateral stiffness vertical deflection dependency linear term\nPCFY2                    = -1.2876e-07         $Tyre overall lateral stiffness vertical deflection dependency quadratic term\nPCFY3                    = 2.4963e-08          $Tyre overall lateral stiffness pressure dependency\nPCMZ1                    = 0                   $Tyre overall yaw stiffness pressure dependency\n$--------------------------------------------------------contact_patch\n[CONTACT_PATCH]\nQ_RA1                    = 0.67                $Square root term in contact length equation\nQ_RA2                    = 0.76                $Linear term in contact length equation\nQ_RB1                    = 1.24                $Root term in contact width equation\nQ_RB2                    = -1.67               $Linear term in contact width equation\nELLIPS_SHIFT             = 0.83                $Scaling of distance between front and rear ellipsoid\nELLIPS_LENGTH            = 1.3                 $Semi major axis of ellipsoid\nELLIPS_HEIGHT            = 1                   $Semi minor axis of ellipsoid\nELLIPS_ORDER             = 1.5                 $Order of ellipsoid\nELLIPS_MAX_STEP          = 0.025               $Maximum height of road step\nELLIPS_NWIDTH            = 10                  $Number of parallel ellipsoids\nELLIPS_NLENGTH           = 10                  $Number of ellipsoids at sides of contact patch\n$---------------------------------------------inflation_pressure_range\n[INFLATION_PRESSURE_RANGE]\nPRESMIN                  = 70000               $Minimum valid tyre inflation pressure\nPRESMAX                  = 195000              $Minimum valid tyre inflation pressure\n$-------------------------------------------------vertical_force_range\n[VERTICAL_FORCE_RANGE]\nFZMIN                    = 100                 $Minimum allowed wheel load\nFZMAX                    = 1919.7952           $Maximum allowed wheel load\n$------------------------------------------------------long_slip_range\n[LONG_SLIP_RANGE]\nKPUMIN                   = -1.5                $Minimum valid wheel slip\nKPUMAX                   = 1.5                 $Maximum valid wheel slip\n$-----------------------------------------------------slip_angle_range\n[SLIP_ANGLE_RANGE]\nALPMIN                   = -1.5                $Minimum valid slip angle\nALPMAX                   = 1.5                 $Maximum valid slip angle\n$-----------------------------------------------inclination_slip_range\n[INCLINATION_ANGLE_RANGE]\nCAMMIN                   = -0.17453            $Minimum valid camber angle\nCAMMAX                   = 0.17453             $Maximum valid camber angle\n$--------------------------------------------------------------scaling\n[SCALING_COEFFICIENTS]\nLFZO                     = 1                   $Scale factor of nominal (rated) load\nLCX                      = 1                   $Scale factor of Fx shape factor\nLMUX                     = 1                   $Scale factor of Fx peak friction coefficient\nLEX                      = 1                   $Scale factor of Fx curvature factor\nLKX                      = 1                   $Scale factor of Fx slip stiffness\nLHX                      = 1                   $Scale factor of Fx horizontal shift\nLVX                      = 1                   $Scale factor of Fx vertical shift\nLCY                      = 1                   $Scale factor of Fy shape factor\nLMUY                     = 1                   $Scale factor of Fy peak friction coefficient\nLEY                      = 1                   $Scale factor of Fy curvature factor\nLKY                      = 1                   $Scale factor of Fy cornering stiffness\nLKYC                     = 1                   $Scale factor of Fy camber stiffness\nLKZC                     = 1                   $Scale factor of Mz camber stiffness\nLHY                      = 1                   $Scale factor of Fy horizontal shift\nLVY                      = 1                   $Scale factor of Fy vertical shift\nLTR                      = 1                   $Scale factor of Peak of pneumatic trail\nLRES                     = 1                   $Scale factor for offset of residual torque\nLXAL                     = 1                   $Scale factor of alpha influence on Fx\nLYKA                     = 1                   $Scale factor of kappa influence on Fx\nLVYKA                    = 1                   $Scale factor of kappa induced Fy\nLS                       = 1                   $Scale factor of Moment arm of Fx\nLMX                      = 1                   $Scale factor of overturning couple\nLVMX                     = 1                   $Scale factor of Mx vertical shift\nLMY                      = 1                   $Scale factor of rolling resistance torque\nLMP                      = 1                   $Scale factor of Mz parking torque\n$---------------------------------------------------------longitudinal\n[LONGITUDINAL_COEFFICIENTS]\nPCX1                     = 1.1421              $Shape factor Cfx for longitudinal force\nPDX1                     = 1.8222              $Longitudinal friction Mux at Fznom\nPDX2                     = -0.017189           $Variation of friction Mux with load\nPDX3                     = -0.0025953          $Variation of friction Mux with camber\nPEX1                     = 0.55262             $Longitudinal curvature Efx at Fznom\nPEX2                     = -0.37098            $Variation of curvature Efx with load\nPEX3                     = -0.29373            $Variation of curvature Efx with load squared\nPEX4                     = -0.50754            $Factor in curvature Efx while driving\nPKX1                     = 74.7123             $Longitudinal slip stiffness Kfx/Fz at Fznom\nPKX2                     = -0.8902             $Variation of slip stiffness Kfx/Fz with load\nPKX3                     = 0                   $Exponent in slip stiffness Kfx/Fz with load\nPHX1                     = -0.00073801         $Horizontal shift Shx at Fznom\nPHX2                     = -0.00161            $Variation of shift Shx with load\nPVX1                     = 0.083707            $Vertical shift Svx/Fz at Fznom\nPVX2                     = 0.094794            $Variation of shift Svx/Fz with load\nPPX1                     = -1.0462             $linear influence of inflation pressure on longitudinal slip stiffness\nPPX2                     = 0.49429             $quadratic influence of inflation pressure on longitudinal slip stiffness\nPPX3                     = -0.083526           $linear influence of inflation pressure on peak longitudinal friction\nPPX4                     = 0.77186             $quadratic influence of inflation pressure on peak longitudinal friction\nRBX1                     = 30.6866             $Slope factor for combined slip Fx reduction\nRBX2                     = 38.8391             $Variation of slope Fx reduction with kappa\nRBX3                     = 16.5542             $Influence of camber on stiffness for Fx combined\nRCX1                     = 0.88971             $Shape factor for combined slip Fx reduction\nREX1                     = -1.6419             $Curvature factor of combined Fx\nREX2                     = -0.96524            $Curvature factor of combined Fx with load\nRHX1                     = -0.0076045          $Shift factor for combined slip Fx reduction\n$----------------------------------------------------------overturning\n[OVERTURNING_COEFFICIENTS]\nQSX1                     = -0.099993           $Lateral force induced overturning moment\nQSX2                     = 0.70614             $Camber induced overturning couple\nQSX3                     = -0.18417            $Fy induced overturning couple\nQSX4                     = 16.7607             $Mixed load lateral force and camber on Mx\nQSX5                     = 1.0146              $Load effect on Mx with lateral force and camber\nQSX6                     = 2.3724              $B-factor of load with Mx\nQSX7                     = 0.10248             $Camber with load on Mx\nQSX8                     = -0.9337             $Lateral force with load on Mx\nQSX9                     = 0.13939             $B-factor of lateral force with load on Mx\nQSX10                    = -0.90483            $Vertical force with camber on Mx\nQSX11                    = 0.39762             $B-factor of vertical force with camber on Mx\nQSX12                    = 0.96442             $Camber squared induced overturning moment\nQSX13                    = 0.39634             $Lateral force induced overturning moment\nQSX14                    = 0.014507            $Lateral force induced overturning moment with camber\nPPMX1                    = -0.97018            $Influence of inflation pressure on overturning moment\n$--------------------------------------------------------------lateral\n[LATERAL_COEFFICIENTS]\nPCY1                     = 1.1962              $Shape factor Cfy for lateral forces\nPDY1                     = 1.7385              $Lateral friction Muy\nPDY2                     = -0.28225            $Variation of friction Muy with load\nPDY3                     = 0.39173             $Variation of friction Muy with squared camber\nPEY1                     = 0.48075             $Lateral curvature Efy at Fznom\nPEY2                     = -0.039934           $Variation of curvature Efy with load\nPEY3                     = 0.25989             $Zero order camber dependency of curvature Efy\nPEY4                     = 0.21047             $Variation of curvature Efy with camber\nPEY5                     = -8.9286             $Variation of curvature Efy with camber squared\nPKY1                     = -43.0735            $Maximum value of stiffness Kfy/Fznom\nPKY2                     = 1.7884              $Load at which Kfy reaches maximum value\nPKY3                     = 0.17201             $Variation of Kfy/Fznom with camber\nPKY4                     = 2                   $Curvature of stiffness Kfy\nPKY5                     = 0.027993            $Peak stiffness variation with camber squared\nPKY6                     = -1.3356             $Fy camber stiffness factor\nPKY7                     = 0.23917             $Vertical load dependency of camber stiffness\nPHY1                     = -0.0035314          $Horizontal shift Shy at Fznom\nPHY2                     = -0.0011409          $Variation of shift Shy with load\nPVY1                     = -0.07786            $Vertical shift in Svy/Fz at Fznom\nPVY2                     = 0.071018            $Variation of shift Svy/Fz with load\nPVY3                     = -1.1247             $Variation of shift Svy/Fz with camber\nPVY4                     = -0.74656            $Variation of shift Svy/Fz with camber and load\nPPY1                     = 0.13515             $influence of inflation pressure on cornering stiffness\nPPY2                     = 1.4647              $influence of inflation pressure on dependency of nominal tyre load on cornering stiffness\nPPY3                     = 0.066632            $linear influence of inflation pressure on lateral peak friction\nPPY4                     = -0.48119            $quadratic influence of inflation pressure on lateral peak friction\nPPY5                     = -0.76945            $Influence of inflation pressure on camber stiffness\nRBY1                     = 14.791              $Slope factor for combined Fy reduction\nRBY2                     = 13.4567             $Variation of slope Fy reduction with alpha\nRBY3                     = 0.03792             $Shift term for alpha in slope Fy reduction\nRBY4                     = 26.6786             $Influence of camber on stiffness of Fy combined\nRCY1                     = 0.95064             $Shape factor for combined Fy reduction\nREY1                     = -1.0309             $Curvature factor of combined Fy\nREY2                     = 1.2906              $Curvature factor of combined Fy with load\nRHY1                     = -0.00021546         $Shift factor for combined Fy reduction\nRHY2                     = -0.00078225         $Shift factor for combined Fy reduction with load\nRVY1                     = 0.013365            $Kappa induced side force Svyk/Muy*Fz at Fznom\nRVY2                     = -0.002718           $Variation of Svyk/Muy*Fz with load\nRVY3                     = 1.1393              $Variation of Svyk/Muy*Fz with camber\nRVY4                     = 15.0057             $Variation of Svyk/Muy*Fz with alpha\nRVY5                     = 1.9085              $Variation of Svyk/Muy*Fz with kappa\nRVY6                     = 16.5046             $Variation of Svyk/Muy*Fz with atan(kappa)\n$---------------------------------------------------rolling resistance\n[ROLLING_COEFFICIENTS]\nQSY1                     = 0.01                $Rolling resistance torque coefficient\nQSY2                     = 0                   $Rolling resistance torque depending on Fx\nQSY3                     = 0.0004              $Rolling resistance torque depending on speed\nQSY4                     = 4e-05               $Rolling resistance torque depending on speed ^4\nQSY5                     = 0                   $Rolling resistance torque depending on camber squared\nQSY6                     = 0                   $Rolling resistance torque depending on load and camber squared\nQSY7                     = 0.85                $Rolling resistance torque coefficient load dependency\nQSY8                     = -0.4                $Rolling resistance torque coefficient pressure dependency\n$-------------------------------------------------------------aligning\n[ALIGNING_COEFFICIENTS]\nQBZ1                     = 17.0993             $Trail slope factor for trail Bpt at Fznom\nQBZ2                     = -14.9875            $Variation of slope Bpt with load\nQBZ3                     = -1.0802             $Variation of slope Bpt with load squared\nQBZ4                     = -2.5127             $Variation of slope Bpt with camber\nQBZ5                     = -1.8347             $Variation of slope Bpt with absolute camber\nQBZ9                     = 1.0788              $Slope factor Br of residual torque Mzr\nQBZ10                    = 0.048647            $Slope factor Br of residual torque Mzr\nQCZ1                     = 1.5996              $Shape factor Cpt for pneumatic trail\nQDZ1                     = 0.050021            $Peak trail Dpt\" = Dpt*(Fz/Fznom*R0)\nQDZ2                     = -0.0064409          $Variation of peak Dpt\" with load\nQDZ3                     = -0.12121            $Variation of peak Dpt\" with camber\nQDZ4                     = 1.5204              $Variation of peak Dpt\" with camber squared\nQDZ6                     = 0.041201            $Peak residual torque Dmr\" = Dmr/(Fz*R0)\nQDZ7                     = -0.010443           $Variation of peak factor Dmr\" with load\nQDZ8                     = -0.53062            $Variation of peak factor Dmr\" with camber\nQDZ9                     = 0.36312             $Variation of peak factor Dmr\" with camber and load\nQDZ10                    = 3.4119              $Variation of peak factor Dmr with camber squared\nQDZ11                    = -4.708              $Variation of Dmr with camber squared and load\nQEZ1                     = 0.49582             $Trail curvature Ept at Fznom\nQEZ2                     = 8.2761              $Variation of curvature Ept with load\nQEZ3                     = -19.9006            $Variation of curvature Ept with load squared\nQEZ4                     = 0.81291             $Variation of curvature Ept with sign of Alpha-t\nQEZ5                     = 7.0363              $Variation of Ept with camber and sign Alpha-t\nQHZ1                     = -0.029989           $Trail horizontal shift Sht at Fznom\nQHZ2                     = 0.029789            $Variation of shift Sht with load\nQHZ3                     = 0.28844             $Variation of shift Sht with camber\nQHZ4                     = -0.39318            $Variation of shift Sht with camber and load\nPPZ1                     = 1.6157              $effect of inflation pressure on length of pneumatic trail\nPPZ2                     = -0.99601            $Influence of inflation pressure on residual aligning torque\nSSZ1                     = 0.064778            $Nominal value of s/R0: effect of Fx on Mz\nSSZ2                     = 0.023643            $Variation of distance s/R0 with Fy/Fznom\nSSZ3                     = 1.3152              $Variation of distance s/R0 with camber\nSSZ4                     = -0.92921            $Variation of distance s/R0 with load and camber\n$-------------------------------------------------------------turnslip\n[TURNSLIP_COEFFICIENTS]\nPDXP1                    = 0.4                 $Peak Fx reduction due to spin parameter\nPDXP2                    = 0                   $Peak Fx reduction due to spin with varying load parameter\nPDXP3                    = 0                   $Peak Fx reduction due to spin with kappa parameter\nPKYP1                    = 1                   $Cornering stiffness reduction due to spin\nPDYP1                    = 0.4                 $Peak Fy reduction due to spin parameter\nPDYP2                    = 0                   $Peak Fy reduction due to spin with varying load parameter\nPDYP3                    = 0                   $Peak Fy reduction due to spin with alpha parameter\nPDYP4                    = 0                   $Peak Fy reduction due to square root of spin parameter\nPHYP1                    = 1                   $Fy-alpha curve lateral shift limitation\nPHYP2                    = 0.15                $Fy-alpha curve maximum lateral shift parameter\nPHYP3                    = 0                   $Fy-alpha curve maximum lateral shift varying with load parameter\nPHYP4                    = -4                  $Fy-alpha curve maximum lateral shift parameter\nPECP1                    = 0.5                 $Camber w.r.t. spin reduction factor parameter in camber stiffness\nPECP2                    = 0                   $Camber w.r.t. spin reduction factor varying with load parameter in camber stiffness\nQDTP1                    = 10                  $Pneumatic trail reduction factor due to turn slip parameter\nQCRP1                    = 0.2                 $Turning moment at constant turning and zero forward speed parameter\nQCRP2                    = 0.1                 $Turn slip moment (at alpha=90deg) parameter for increase with spin\nQBRP1                    = 0.1                 $Residual (spin) torque reduction factor parameter due to side slip\nQDRP1                    = 1                   $Turn slip moment peak magnitude parameter\n";
   const MF_KEYS = ['PCX1', 'PDX1', 'PDX2', 'PDX3', 'PEX1', 'PEX2', 'PEX3', 'PEX4', 'PKX1', 'PKX2', 'PKX3', 'PHX1', 'PHX2', 'PVX1', 'PVX2', 'PPX1', 'PPX2', 'PPX3', 'PPX4',
     'PCY1', 'PDY1', 'PDY2', 'PDY3', 'PEY1', 'PEY2', 'PEY3', 'PEY4', 'PEY5', 'PKY1', 'PKY2', 'PKY3', 'PKY4', 'PKY5', 'PKY6', 'PKY7', 'PHY1', 'PHY2', 'PHY3', 'PVY1', 'PVY2', 'PVY3', 'PVY4', 'PPY1', 'PPY2', 'PPY3', 'PPY4', 'PPY5',
     'RBX1', 'RBX2', 'RBX3', 'RCX1', 'REX1', 'REX2', 'RHX1', 'RBY1', 'RBY2', 'RBY3', 'RBY4', 'RCY1', 'REY1', 'REY2', 'RHY1', 'RHY2', 'RVY1', 'RVY2', 'RVY3', 'RVY4', 'RVY5', 'RVY6'];
@@ -497,13 +539,19 @@ var FSIM = (function () {
     const dpi = NOMPRES > 0 ? (P - NOMPRES) / NOMPRES : 0;
     const LMUX = c.LMUX * muS, LMUY = c.LMUY * muS;
     const fz0 = FNOMIN * c.LFZO;
-    let ysg = 1, xsg = 1;
+    let ysg = 1, xsg = 1, gsg = 1;
+    const side = String(src.TYRESIDE || '').toLowerCase();
     const EPS = 1e-6;
 
     // valuta forze; out = {fx, fy, kx, mux, muy}
-    function ev(Fz, kappa, alpha, gamma, out) {
+    // mirror: pneumatico misurato sull'altro lato del veicolo → Fy(α,γ) = −Fy_file(−α,−γ)
+    function ev(Fz, kappa, alpha, gamma, out, mirror) {
       if (Fz <= 1) { out.fx = 0; out.fy = 0; out.kx = 0; out.mux = 0; out.muy = 0; return out; }
-      kappa *= xsg; alpha *= ysg;
+      if (mirror) { evc(Fz, kappa, -alpha, -gamma, out); out.fy = -out.fy; return out; }
+      return evc(Fz, kappa, alpha, gamma, out);
+    }
+    function evc(Fz, kappa, alpha, gamma, out) {
+      kappa *= xsg; alpha *= ysg; gamma *= gsg;
       const dfz = (Fz - fz0) / fz0;
       const g2 = gamma * gamma;
       // ---------- longitudinale puro
@@ -565,16 +613,21 @@ var FSIM = (function () {
     const tmp = { fx: 0, fy: 0, kx: 0, mux: 0, muy: 0 };
     ev(FNOMIN, 0, 0.05, 0, tmp); if (tmp.fy < 0) { ysg = -1; warnings.push('Convenzione dei segni laterale invertita rilevata nel .tir: correzione automatica applicata.'); }
     ev(FNOMIN, 0.05, 0, 0, tmp); if (tmp.fx < 0) { xsg = -1; }
+    // spinta da camber verso il lato verso cui la ruota è inclinata (γ>0 = sommità verso +y)
+    { ev(FNOMIN, 0, 0, 0.04, tmp); const a = tmp.fy; ev(FNOMIN, 0, 0, -0.04, tmp); if (a - tmp.fy < 0) { gsg = -1; warnings.push('Convenzione del segno del camber invertita nel .tir: correzione automatica applicata.'); } }
 
     // picchi (scansione)
+    // picco "pratico": valore massimo e prima deriva/slip a cui si raggiunge il 97 % (curve molto piatte)
     function peakFy(Fz, gamma) {
-      let best = 0, ba = 0;
-      for (let a = 0.005; a <= 0.35; a += 0.005) { ev(Fz, 0, a, gamma, tmp); const f = tmp.fy; if (f > best) { best = f; ba = a; } }
+      let best = 0; const fs = [];
+      for (let a = 0.005; a <= 0.35; a += 0.005) { ev(Fz, 0, a, gamma, tmp); fs.push([a, tmp.fy]); if (tmp.fy > best) best = tmp.fy; }
+      let ba = 0.35; for (const [a, f] of fs) if (f >= 0.97 * best) { ba = a; break; }
       return { f: best, a: ba };
     }
     function peakFx(Fz, sign) {
-      let best = 0, bk = 0;
-      for (let k = 0.005; k <= 0.5; k += 0.0025) { ev(Fz, sign * k, 0, 0, tmp); const f = Math.abs(tmp.fx); if (f > best) { best = f; bk = k; } }
+      let best = 0; const fs = [];
+      for (let k = 0.005; k <= 0.5; k += 0.0025) { ev(Fz, sign * k, 0, 0, tmp); const f = Math.abs(tmp.fx); fs.push([k, f]); if (f > best) best = f; }
+      let bk = 0.5; for (const [k, f] of fs) if (f >= 0.97 * best) { bk = k; break; }
       return { f: best, k: bk };
     }
     // caratteristiche per la UI
@@ -591,7 +644,7 @@ var FSIM = (function () {
       }
       return res;
     }
-    return { ev, peakFy, peakFx, curves, R0, kt, ct, FNOMIN, mf61, warnings, name: (tirIn && (tirIn.TYRESIDE || tirIn.PROPERTY_FILE_FORMAT)) || 'default' };
+    return { ev, side, name2: '', peakFy, peakFx, curves, R0, kt, ct, FNOMIN, mf61, warnings, name: (tirIn && (tirIn.TYRESIDE || tirIn.PROPERTY_FILE_FORMAT)) || 'default' };
   }
 
   /* ------------------------------------------------------------------
@@ -685,8 +738,7 @@ var FSIM = (function () {
     if (P.event === 'acceleration') {
       const ds = 0.5, n = Math.round(160 / ds) + 1, xs = new Float64Array(n), ys = new Float64Array(n);
       for (let i = 0; i < n; i++) { xs[i] = i * ds; ys[i] = 0; }
-      // regolamento FS: vettura ferma con il muso 0,30 m dietro la linea di partenza; il tempo parte al passaggio sulla linea
-      return finalizeTrack('Acceleration 75 m', xs, ys, false, { type: 'accel', halfW: hw, startLine: 0.3, finish: 75.3, stopAt: 160 });
+      return finalizeTrack('Acceleration 75 m', xs, ys, false, { type: 'accel', halfW: hw, finish: 75, stopAt: 160 });
     }
     if (P.event === 'skidpad') {
       const R = P.skid_r || 8.55, ds = 0.25;
@@ -829,7 +881,7 @@ var FSIM = (function () {
     const nCells = Math.round(P.n_s) * Math.round(P.n_p);
     M.nS = Math.round(P.n_s); M.nP = Math.round(P.n_p);
     M.m_acc = nCells * P.m_cell * P.acc_ovh;
-    M.m = P.m_car + P.m_driver + M.m_acc;
+    M.m = P.m_car + P.m_driver + (P.acc_in_mcar ? 0 : M.m_acc);
     M.mu = P.m_u; M.ms = M.m - 4 * P.m_u;
     M.L = P.L; M.a = P.L * (1 - P.wf); M.b = P.L * P.wf;
     M.tf = P.tf; M.tr = P.tr;
@@ -856,18 +908,19 @@ var FSIM = (function () {
     M.camb = [P.camb_f, P.camb_f, P.camb_r, P.camb_r];
     M.cgain = [P.cg_f, P.cg_f, P.cg_r, P.cg_r];
     // pneumatici
-    let tir = assets.tir || null;
+    let tir = null;
+    if (P.tyre_src === 'custom') tir = assets.tir || null;
+    else if (P.tyre_src === 'pirelli') tir = parseTIR(PIRELLI_TIR_TEXT);
+    if (P.tyre_src === 'custom' && !assets.tir) M.warnings.push('Pneumatico "File .tir caricato" selezionato ma nessun file presente: uso quello generico.');
     M.tyre = makeTyre(tir, { mu_scale: P.mu_scale, pressure: P.p_tyre, kt: P.kt });
-    M.warnings.push(...M.tyre.warnings);
-    M.R0 = M.tyre.R0;
+    if (P.tyre_src !== 'pirelli') M.warnings.push(...M.tyre.warnings.filter(w => !/correzione automatica/.test(w)));
+    M.R0 = P.r_tyre > 0.05 ? P.r_tyre : M.tyre.R0;
+    M.drv = P.drive === 'awd' ? [1, 1, 1, 1] : [0, 0, 1, 1];
+    M.nDrv = M.drv[0] + M.drv[1] + M.drv[2] + M.drv[3];
     M.kt = (tir && tir.VERTICAL_STIFFNESS) ? tir.VERTICAL_STIFFNESS : P.kt;
+    M.tyreName = P.tyre_src === 'pirelli' ? 'Pirelli FSAE Slick 185/40 R13 (9Z0481)' : (tir ? (assets.tirName || 'file .tir') : 'generico');
     M.ct = (tir && tir.VERTICAL_DAMPING) ? tir.VERTICAL_DAMPING : 60;
-    // raggio di rotolamento: Re_i = Rbase - 0.35·Fz_i/kt (r_roll > 0: Re = r_roll al carico statico medio)
-    M.Rbase = P.r_roll > 0 ? P.r_roll + (FzF + FzR) / 2 / M.kt * 0.35 : M.R0;
-    M.Re = M.Rbase - (FzF + FzR) / 2 / M.kt * 0.35;
-    // ruote motrici: 0 FL 1 FR 2 RL 3 RR
-    M.driven = P.drive === 'rwd' ? [false, false, true, true] : [true, true, true, true];
-    M.LsumD = (M.driven[0] ? P.tf : 0) + (M.driven[2] ? P.tr : 0);
+    M.Re = M.R0 - (FzF + FzR) / 2 / M.kt * 0.35;
     // slip di picco
     const pk = M.tyre.peakFx((FzF + FzR) / 2, 1);
     M.kappaPeak = pk.k;
@@ -914,6 +967,9 @@ var FSIM = (function () {
     switch (P.cool_layout) {
       case 'one_series': loops.push({ name: 'Circuito unico', stages: ord([inv(0), inv(1), inv(2), inv(3)], [[mot(0)], [mot(1)], [mot(2)], [mot(3)]]) }); break;
       case 'one_par': loops.push({ name: 'Circuito unico', stages: ord([inv(0), inv(1), inv(2), inv(3)], [[mot(0), mot(1), mot(2), mot(3)]]) }); break;
+      case 'two_fr_inv':
+        loops.push({ name: 'Circuito anteriore + inverter', stages: ord([inv(0), inv(1), inv(2), inv(3)], [[mot(0)], [mot(1)]]) });
+        loops.push({ name: 'Circuito posteriore', stages: [[mot(2)], [mot(3)]] }); break;
       case 'two_fr':
         loops.push({ name: 'Circuito anteriore', stages: ord([inv(0), inv(1)], [[mot(0)], [mot(1)]]) });
         loops.push({ name: 'Circuito posteriore', stages: ord([inv(2), inv(3)], [[mot(2)], [mot(3)]]) }); break;
@@ -959,7 +1015,7 @@ var FSIM = (function () {
         const capR = pFy(baseR / 2 + dFr, -P.camb_r - gR) + pFy(baseR / 2 - dFr, P.camb_r - gR);
         const needF = M.m * ay * M.b / M.L, needR = M.m * ay * M.a / M.L;
         // con TV possiamo trasferire parte dello squilibrio (momento disponibile)
-        const tvM = P.tv_on ? Math.min(P.tv_max, 1e9) : 0;
+        const tvM = P.tv_on ? Math.min(P.tv_max, M.drv[0] ? 1e9 : P.tv_max * 0.7) : 0;
         const slackF = capF - needF, slackR = capR - needR;
         let ok = slackF >= 0 && slackR >= 0;
         if (!ok && tvM > 0) {
@@ -977,37 +1033,21 @@ var FSIM = (function () {
       let ax = 0.5 * G;
       for (let it = 0; it < 12; it++) {
         const dz = M.m * ax * M.h / M.L / 2;
-        const fF = M.driven[0] ? Math.min(pFx(baseF / 2 - dz, 1), Tw) : 0, fR = Math.min(pFx(baseR / 2 + dz, 1), Tw);
+        const fF = M.drv[0] ? Math.min(pFx(baseF / 2 - dz, 1), Tw) : 0, fR = Math.min(pFx(baseR / 2 + dz, 1), Tw);
         let F = 2 * (fF + fR);
         const pAvail = (P.p_lim - P.p_lv) * P.eta_inv * 0.93 * M.eta_g;
         if (v > 0.5) F = Math.min(F, pAvail / v);
         if (overSpeed) F = 0;
-        const axn = (F - Fd - P.crr * (M.m * G + Fa)) / M.m;
+        const axn = (F - Fd - P.crr * (M.m * G + Fa) - (v > 0.3 ? P.f_mech : 0)) / M.m;
         ax = 0.5 * ax + 0.5 * axn;
       }
       axA.push(ax);
       // frenata
       let bx = 1.2 * G;
-      // freno rigenerativo disponibile (ruote motrici): limite di coppia e di potenza
-      const nDrv = M.driven.filter(Boolean).length;
-      const regW = P.regen ? Math.min(P.regen_t * M.t_peak * M.gear / M.eta_g / M.Re, interp1(M.mot_w, M.mot_t, Math.min(v / M.Re * M.gear, M.n_max * 0.999)) * M.gear / M.eta_g / M.Re) : 0;
-      const regTot = v > 1.5 ? Math.min(nDrv * regW, P.regen_p / Math.max(v, 1)) : 0;
       for (let it = 0; it < 12; it++) {
         const dz = M.m * bx * M.h / M.L / 2;
-        const capF = 2 * pFx(baseF / 2 + dz, -1), capR = 2 * pFx(Math.max(baseR / 2 - dz, 10), -1);
-        let F;
-        if (P.tc_on) {
-          // con ABS il pilota può portare entrambi gli assi al limite: decelerazione ideale
-          F = capF + capR;
-        } else {
-          // senza ABS la ripartizione idraulica decide quale asse blocca per primo
-          const shF = M.driven[0] ? 0.5 : 0, regF = regTot * shF, regR = regTot - regF;
-          const bias = clamp(P.bias, 0.01, 0.99);
-          const Fh = Math.max(0, Math.min((capF - regF) / bias, (capR - regR) / (1 - bias)));
-          F = Math.min(capF + capR, regF + regR + Fh);
-        }
-        F *= 0.96;
-        const bxn = (F + Fd + P.crr * (M.m * G + Fa)) / M.m;
+        const F = 2 * (pFx(baseF / 2 + dz, -1) + pFx(Math.max(baseR / 2 - dz, 10), -1)) * 0.96;
+        const bxn = (F + Fd + P.crr * (M.m * G + Fa) + P.f_mech) / M.m;
         bx = 0.5 * bx + 0.5 * bxn;
       }
       axB.push(bx);
@@ -1051,7 +1091,7 @@ var FSIM = (function () {
     }
     if (tr.closed) { // il primo giro parte da fermo: profilo separato
       const vf0 = new Float64Array(n); v = 0;
-      for (let i = 0; i < n; i++) { v = Math.min(v, vlim[i]); vf0[i] = v; const ay = v * v * Math.abs(tr.k[i]); const ayl = interp1(g.v, g.ay, v) * ag; const r = Math.min(1, ay / Math.max(ayl, 1e-3)); const axm = interp1(g.v, g.axA, v) * Math.sqrt(Math.max(0.02, 1 - r * r)) * Math.min(1, ag + 0.03); v = Math.sqrt(v * v + 2 * Math.max(axm, 0) * ds); }
+      for (let i = 0; i < n; i++) { v = Math.min(v, vlim[i]); vf0[i] = v; const ay = v * v * Math.abs(tr.k[i]); const ayl = interp1(g.v, g.ay, v) * ag; const r = Math.min(1, ay / Math.max(ayl, 1e-3)); const axm = interp1(g.v, g.axA, v) * Math.sqrt(Math.max(0.02, 1 - r * r)); v = Math.sqrt(v * v + 2 * Math.max(axm, 0) * ds); }
       M.vf0 = vf0;
     }
     // backward
@@ -1080,22 +1120,9 @@ var FSIM = (function () {
       }
       // se ci si ferma, forward non serve
     }
-    // profilo QSS: tempo stimato sul solo tratto cronometrato
-    const vq = tr.closed ? (M.vf0 || vf) : vf;
-    function segT(a, b) {
-      let t = 0;
-      for (let i = 1; i < n; i++) {
-        const s0 = tr.s[i - 1], s1 = tr.s[i];
-        if (s1 <= a || s0 >= b) continue;
-        const w = (Math.min(s1, b) - Math.max(s0, a)) / (s1 - s0);
-        t += w * (s1 - s0) / Math.max(0.5 * (Math.min(vb[i], vq[i]) + Math.min(vb[i - 1], vq[i - 1])), 0.3);
-      }
-      return t;
-    }
-    let tq;
-    if (tr.type === 'accel') tq = segT(tr.startLine || 0, tr.finish);
-    else if (tr.type === 'skidpad' && tr.gates) tq = 0.5 * (segT(tr.gates[1], tr.gates[2]) + segT(tr.gates[3], tr.gates[4]));
-    else tq = segT(-1, tr.s[n - 1] + ds);
+    // profilo QSS: tempo stimato
+    let tq = 0;
+    for (let i = 1; i < n; i++) tq += ds / Math.max(0.5 * (Math.min(vb[i], (M.vf0 || vf)[i]) + Math.min(vb[i - 1], (M.vf0 || vf)[i - 1])), 0.3);
     return { v: vb, vlim, tQSS: tq };
   }
 
@@ -1173,11 +1200,12 @@ var FSIM = (function () {
     const gateTimes = []; let nextGate = 0;
     let offEvents = 0, offNow = false, maxElat = 0;
     let minRh = 1e9, bottoming = 0;
-    let finished = false, finishTime = null, startTime = null;
-    const totalLaps = tr.laps || 1;
-    let driverChangeDone = !(tr.type === 'endurance' && P.driver_change && totalLaps > 1);
+    let finished = false, finishTime = null;
+    const totalLaps = opts.laps || tr.laps || 1;
+    let driverChangeDone = !(tr.type === 'endurance' && P.driver_change && totalLaps > 2 && !opts.laps);
     const Tmax_regen = P.regen ? P.regen_t * M.t_peak : 0;
     const tmax = tr.type === 'endurance' ? 4000 : (tr.type === 'accel' ? 30 : (tr.type === 'skidpad' ? 80 : 300));
+    const Lsum = M.tf + M.tr;
     const pathN = tr.n;
     const Kph = M.Kphi;
 
@@ -1236,11 +1264,11 @@ var FSIM = (function () {
       out[0] = tr.x[j] + f * (tr.x[j1] - tr.x[j]); out[1] = tr.y[j] + f * (tr.y[j1] - tr.y[j]); out[2] = tr.k[j];
     }
     const pp = [0, 0, 0];
-    const cap = [0, 0, 0, 0];
+    const mirrorW = M.wy.map(y => (ty.side === 'right' && y > 0) || (ty.side === 'left' && y < 0));
+    const cap = [0, 0, 0, 0], allocBase = [0, 0, 0, 0], allocMax = [0, 0, 0, 0], allocMin = [0, 0, 0, 0];
     const vxw = [0, 0, 0, 0], Fs = [0, 0, 0, 0], dfl = [0, 0, 0, 0], dfld = [0, 0, 0, 0], geo = [0, 0, 0, 0];
 
     function motorTmax(i, wm) {
-      if (!M.driven[i]) return 0; // motore non trazionante (inverter spento)
       // velocità scalata con la tensione
       const vr = Math.max(0.3, Vpack / P.v_curve);
       const wEq = Math.abs(wm) / Math.min(1.25, vr);
@@ -1281,7 +1309,7 @@ var FSIM = (function () {
       const disc = Voc * Voc - 4 * R * Pb;
       if (disc < 0) I = Voc / (2 * R); else I = (Voc - Math.sqrt(disc)) / (2 * R);
       Ipack = I; Vpack = Voc - I * R;
-      soc -= I * h / M.Cpack;
+      soc = Math.max(0, soc - I * h / M.Cpack);
       // RC
       const tau = P.tau1;
       V1 += (I * M.R1p - V1) * (1 - Math.exp(-h / tau));
@@ -1376,6 +1404,11 @@ var FSIM = (function () {
       dcmd += KR * (v * kpp - r);
       eInt += -elat * dt * KI; eInt = clamp(eInt, -0.05, 0.05);
       dcmd += eInt;
+      // controsterzo: se il posteriore deriva più dell'anteriore e l'assetto cresce, il pilota corregge
+      { const bta = Math.atan2(vy, Math.max(vx, 1));
+        const aF_ = Math.max(Math.abs(alphaS[0]), Math.abs(alphaS[1])), aR_ = Math.max(Math.abs(alphaS[2]), Math.abs(alphaS[3]));
+        const b0 = 3 * DEG;
+        if (vx > 4 && aR_ > aF_ && Math.abs(bta) > b0) dcmd += (P.drv_kb !== undefined ? P.drv_kb : 1.0) * (bta - sgn(bta) * b0) * clamp((aR_ - aF_) / (0.3 * ALPHA_PK), 0, 1); }
       // il pilota non porta l'avantreno oltre la deriva di picco
       if (vx > 3) {
         const base = (vy + M.a * r) / vx;
@@ -1400,11 +1433,13 @@ var FSIM = (function () {
       const jB = tr.closed ? (idx - Math.round(4 / tr.ds) + pathN) % pathN : Math.max(0, idx - Math.round(4 / tr.ds));
       const steadyK = Math.abs(tr.k[jA] - kHere) < 0.25 * Math.abs(kHere) && Math.abs(tr.k[jB] - kHere) < 0.25 * Math.abs(kHere);
       const under = ayNeed > 0.4 * G && eo > 0.35 && aMaxF > ALPHA_PK * 1.0;
-      const cond = (ayNeed > 0.5 * G && steadyK && eo > 0.2 && ayAct < ayNeed * 0.985) || under;
+      const over = ayNeed > 0.4 * G && aMaxR > ALPHA_PK * 1.1 && aMaxR > aMaxF;
+      const cond = (ayNeed > 0.5 * G && steadyK && eo > 0.2 && ayAct < ayNeed * 0.985) || under || over;
       slideT = cond ? slideT + dt : 0;
       const sliding = slideT > 0.15;
       if (sliding) {
-        const cand = Math.min(Math.sqrt(clamp(ayAct / ayNeed, 0.75, 1)) * 0.985, 1 - 0.035 * Math.min(eo, 2));
+        let cand = Math.min(Math.sqrt(clamp(ayAct / ayNeed, 0.75, 1)) * 0.985, 1 - 0.035 * Math.min(eo, 2));
+        if (over) cand = Math.min(cand, 1 - 0.06 * Math.min(2, aMaxR / ALPHA_PK - 1 + 0.5));
         gfNow = Math.min(gfNow, cand);
         // apprendimento per posizione (±12 m)
         const w = Math.round(12 / tr.ds);
@@ -1447,11 +1482,11 @@ var FSIM = (function () {
         const den = Math.max(Math.abs(vxl), vmin);
         const ak = Math.atan2(-vyl, den);
         alphaS[i] += (ak - alphaS[i]) * (1 - Math.exp(-dt * (Math.abs(vxl) + 0.5) / sigma));
-        const Re = M.Rbase - Math.max(0, Fz[i]) / M.kt * 0.35;
+        const Re = M.R0 - Math.max(0, Fz[i]) / M.kt * 0.35;
         kap[i] = clamp((om[i] * Re - vxl) / den, -1, 3);
         // campanatura ISO
         gam[i] = (M.wy[i] > 0 ? 1 : -1) * M.camb[i] - (1 - M.cgain[i]) * phi;
-        ty.ev(Fz[i], kap[i], alphaS[i], gam[i], tout);
+        ty.ev(Fz[i], kap[i], alphaS[i], gam[i], tout, mirrorW[i]);
         Fx[i] = tout.fx - P.crr * Fz[i] * Math.tanh(vxl * 2);
         Fy[i] = tout.fy;
         st._kx[i] = tout.kx; st._Re[i] = Re;
@@ -1471,9 +1506,9 @@ var FSIM = (function () {
       const rhAvg = 0.5 * ((zs - M.a * th) + (zs + M.b * th));
       const ClA = P.ClA * Math.max(0.5, 1 + P.aero_rh * (-rhAvg * 1000));
       const Fdown = q * ClA * (vx > 0 ? 1 : 0), Fdrag = q * P.CdA;
-      SFx -= Fdrag;
+      SFx -= Fdrag + P.f_mech * Math.tanh(vx * 2);
       // ============ CONTROLLO POWERTRAIN ============
-      const Fneed = M.m * acmd + Fdrag + P.crr * (M.m * G + Fdown);
+      const Fneed = M.m * acmd + Fdrag + P.crr * (M.m * G + Fdown) + P.f_mech * Math.tanh(vx * 2);
       const SFz = Fz[0] + Fz[1] + Fz[2] + Fz[3] + 1e-3;
       // TV
       rref = vx * delta / (M.L + P.tv_k * vx * vx);
@@ -1489,39 +1524,44 @@ var FSIM = (function () {
         if (bx > 0) m += sgn(beta) * P.tv_kp * 4 * bx;
         Mtv = clamp(m, -P.tv_max, P.tv_max);
       }
-      const dF = M.LsumD > 0 ? Mtv / M.LsumD : 0;
+      const dF = Mtv / (M.drv[0] ? Lsum : M.tr);
       const av = battAvail();
       for (let i = 0; i < 4; i++) { Tb[i] = 0; }
       thr = 0; brk = 0;
-      let Scap = 1e-3; for (let i = 0; i < 4; i++) if (M.driven[i]) Scap += cap[i];
-      if (Fneed >= 0) {
-        for (let i = 0; i < 4; i++) {
-          if (!M.driven[i]) { Tm[i] = 0; continue; }
-          let Fi = Math.min(Fneed * cap[i] / Scap, cap[i] * 1.02) + (M.wy[i] > 0 ? -dF : dF);
-          let Twh = Fi * st._Re[i];
-          let T = Twh / (M.gear * M.eta_g);
-          const wm = om[i] * M.gear;
-          const Tmx = motorTmax(i, wm) * (P.tc_on ? tcf[i] : 1);
-          const Tmn = (P.regen && v > 1.5) ? -Math.min(Tmax_regen, motorTmax(i, wm)) : 0;
-          Tm[i] = clamp(T, Tmn, Tmx);
-        }
+      const Scap = cap[0] * M.drv[0] + cap[1] * M.drv[1] + cap[2] + cap[3] + 1e-3;
+      // ripartizione: quota base per ruota + momento TV, limitato in modo che la spinta totale non cambi
+      const FB = allocBase, FX = allocMax, FN = allocMin;
+      const braking = Fneed < 0;
+      for (let i = 0; i < 4; i++) {
+        const wm = om[i] * M.gear, Re = st._Re[i];
+        if (!M.drv[i]) { FB[i] = 0; FX[i] = 0; FN[i] = 0; continue; }
+        const Tmx = motorTmax(i, wm) * (P.tc_on ? tcf[i] : 1);
+        const Tmn = (P.regen && v > 1.5) ? -Math.min(Tmax_regen, motorTmax(i, wm)) * (P.tc_on ? absf[i] : 1) : 0;
+        FX[i] = Tmx * M.gear * M.eta_g / Re;
+        FN[i] = braking ? Tmn * M.gear / M.eta_g / Re : 0;
+        if (braking) FX[i] = 0;
+        const base = braking ? Fneed * cap[i] / Scap : Math.min(Fneed * cap[i] / Scap, cap[i] * 1.02);
+        FB[i] = clamp(base, FN[i], FX[i]);
+      }
+      for (const [L, Rr] of [[0, 1], [2, 3]]) {
+        if (!M.drv[L]) continue;
+        let d = dF; // >0: più spinta a destra
+        if (d > 0) d = Math.min(d, FB[L] - FN[L], FX[Rr] - FB[Rr]); else d = Math.max(d, -(FB[Rr] - FN[Rr]), -(FX[L] - FB[L]));
+        d = Math.max(d, -1e9);
+        FB[L] -= d; FB[Rr] += d;
+      }
+      for (let i = 0; i < 4; i++) {
+        const F = FB[i], Re = st._Re[i];
+        Tm[i] = F >= 0 ? F * Re / (M.gear * M.eta_g) : F * Re * M.eta_g / M.gear;
+      }
+      if (!braking) {
         thr = clamp(Fneed / (M.m * 1.6 * G), 0, 1);
       } else {
         const Fb = -Fneed;
         brk = clamp(Fb / (M.m * 1.6 * G), 0, 1);
         let Freg = 0;
-        for (let i = 0; i < 4; i++) {
-          if (!M.driven[i]) { Tm[i] = 0; continue; }
-          const wm = om[i] * M.gear;
-          let Fi = -Fb * cap[i] / Scap + (M.wy[i] > 0 ? -dF : dF);
-          const Tmn = (P.regen && v > 1.5) ? -Math.min(Tmax_regen, motorTmax(i, wm)) * (P.tc_on ? absf[i] : 1) : 0;
-          const Tmx = motorTmax(i, wm) * (P.tc_on ? tcf[i] : 1);
-          let T = Fi * st._Re[i] * M.eta_g / M.gear;
-          Tm[i] = clamp(T, Tmn, Math.min(Tmx, Math.max(0, T)));
-          Freg += -Tm[i] * M.gear / M.eta_g / st._Re[i];
-        }
         // limite potenza rigenerativa
-        let Preg = 0; for (let i = 0; i < 4; i++) if (M.driven[i]) Preg += elecPower(Tm[i], om[i] * M.gear);
+        let Preg = 0; for (let i = 0; i < 4; i++) if (M.drv[i]) Preg += elecPower(Tm[i], om[i] * M.gear);
         if (Preg < -av.Pc) { const f = av.Pc / -Preg; for (let i = 0; i < 4; i++) if (Tm[i] < 0) Tm[i] *= f; }
         Freg = 0; for (let i = 0; i < 4; i++) Freg += -Tm[i] * M.gear / M.eta_g / st._Re[i];
         const Fh = Math.max(0, Fb - Freg);
@@ -1530,7 +1570,7 @@ var FSIM = (function () {
       // limite di potenza (accumulatore)
       let Pe = P.p_lv; let Ppos = 0, Pq = 0;
       for (let i = 0; i < 4; i++) {
-        if (!M.driven[i]) continue;
+        if (!M.drv[i]) continue;
         const wm = om[i] * M.gear;
         if (Tm[i] * wm > 0) { Ppos += Tm[i] * wm / P.eta_inv; Pq += P.k_cu * Tm[i] * Tm[i] / P.eta_inv; Pe += (motorLoss(0, wm)) / P.eta_inv; }
         else Pe += elecPower(Tm[i], wm);
@@ -1557,7 +1597,8 @@ var FSIM = (function () {
         om[i] = wn;
         // TC / ABS
         if (P.tc_on) {
-          const kt = M.kappaT;
+          // obiettivo di slittamento ridotto in proporzione all'aderenza laterale già impegnata (slip combinato)
+          const kt = Math.max(0.03, M.kappaT * (1 - 0.75 * Math.min(1, Math.abs(alphaS[i]) / ALPHA_PK)));
           if (kap[i] > kt) tcf[i] = Math.max(0.05, tcf[i] - dt * 40 * (kap[i] - kt) / kt); else tcf[i] = Math.min(1, tcf[i] + dt * 3);
           if (kap[i] < -kt) absf[i] = Math.max(0.05, absf[i] - dt * 40 * (-kap[i] - kt) / kt); else absf[i] = Math.min(1, absf[i] + dt * 3);
         }
@@ -1602,8 +1643,8 @@ var FSIM = (function () {
       zs += dt * zsd; phi += dt * phid; th += dt * thd;
       // trasferimenti geometrici diretti (sulle masse non sospese)
       const FyF = Fyb[0] + Fyb[1], FyR = Fyb[2] + Fyb[3];
-      const gF = ((FyF - 2 * M.mu * ay) * P.rc_f + 2 * M.mu * ay * P.h_u) / M.tf;
-      const gR = ((FyR - 2 * M.mu * ay) * P.rc_r + 2 * M.mu * ay * P.h_u) / M.tr;
+      const gF = (FyF * P.rc_f + 2 * M.mu * ay * P.h_u) / M.tf;
+      const gR = (FyR * P.rc_r + 2 * M.mu * ay * P.h_u) / M.tr;
       const gL = (ms * ax * M.hs * anti + 4 * M.mu * ax * P.h_u) / M.L / 2;
       geo[0] = -gF - gL; geo[1] = gF - gL; geo[2] = -gR + gL; geo[3] = gR + gL;
       for (let i = 0; i < 4; i++) {
@@ -1618,7 +1659,7 @@ var FSIM = (function () {
       // ============ ELETTRICO E TERMICO ============
       let Pb = P.p_lv, Pl = 0;
       for (let i = 0; i < 4; i++) {
-        if (!M.driven[i]) continue;
+        if (!M.drv[i]) continue;
         const wm = om[i] * M.gear;
         const pl = motorLoss(Tm[i], wm);
         const pe = elecPower(Tm[i], wm);
@@ -1647,13 +1688,13 @@ var FSIM = (function () {
       const rhf = P.rh_f + zs - M.a * th, rhr = P.rh_r + zs + M.b * th;
       const rmin = Math.min(rhf - Math.abs(phi) * M.tf / 2, rhr - Math.abs(phi) * M.tr / 2);
       if (rmin < minRh) minRh = rmin; if (rmin < 0) bottoming++;
-      if (tr.type === 'accel' && startTime === null && sPath >= (tr.startLine || 0)) { startTime = t; }
       if (tr.type === 'accel' && finishTime === null && sPath >= tr.finish) { finishTime = t; }
       if (tr.type === 'skidpad') { while (nextGate < tr.gates.length && sPath >= tr.gates[nextGate]) { gateTimes.push(t); nextGate++; } if (nextGate >= tr.gates.length && finishTime === null) finishTime = t; }
       if (!tr.closed && sPath >= tr.s[pathN - 1] - 2) finished = true;
       if (tr.type === 'accel' && sPath > tr.finish && v < 0.3) finished = true;
       if (tr.closed && finished && v < 0.5) st.done = true;
       if (!tr.closed && finished) st.done = true;
+      if (!tr.closed && tr.stopAt && finishTime !== null && sPath > tr.stopAt - 20 && v < 0.3) st.done = true;
       if (tr.closed && finished && t - finishTime > 6) st.done = true;
       if (t > tmax) { st.done = true; st.timeout = true; }
       // ============ LOG ============
@@ -1680,11 +1721,11 @@ var FSIM = (function () {
     this.done = false;
     this.run = function (nsteps) {
       for (let k = 0; k < nsteps && !st.done; k++) stepOnce();
-      return { t, progress: tr.type === 'endurance' ? Math.min(1, dist / (tr.L * totalLaps)) : Math.min(1, dist / Math.max(1, (tr.stopAt || tr.L))) };
+      return { t, progress: tr.type === 'endurance' ? Math.min(1, dist / (tr.L * tr.laps)) : Math.min(1, dist / Math.max(1, (tr.stopAt || tr.L))) };
     };
     this.results = function () {
       const S = { event: tr.type, track: tr.name, lapTimes, gateTimes };
-      if (tr.type === 'accel') S.time = finishTime === null ? null : finishTime - (startTime || 0);
+      if (tr.type === 'accel') S.time = finishTime;
       else if (tr.type === 'skidpad') {
         const g = gateTimes;
         if (g.length >= 5) { S.right = g[2] - g[1]; S.left = g[4] - g[3]; S.time = 0.5 * (S.right + S.left); S.ayAvg = (2 * Math.PI * tr.R / S.time) ** 2 / tr.R / G; }
@@ -1719,18 +1760,18 @@ var FSIM = (function () {
   function* runEventGen(M, chunk) {
     chunk = chunk || 20000;
     const tr = M.track;
-    const recon = (tr.type === 'skidpad' || tr.type === 'autocross') ? 2 : 0;
+    const recon = (tr.type === 'skidpad' || tr.type === 'autocross') ? 2 : (tr.type === 'endurance' ? 1 : 0);
     let learn = new Float64Array(tr.n).fill(1);
     const total = recon + 1;
     for (let k = 0; k < recon; k++) {
       M.prof = M.speedProfile(learn);
-      const S = new Simulation(M, { learn, adaptive: false });
-      while (!S.done) { const pr = S.run(chunk); yield { p: (k + pr.progress) / total, label: 'Giro di ricognizione ' + (k + 1) + ' di ' + recon + ': il pilota impara i limiti', t: pr.t }; }
+      const S = new Simulation(M, { learn, adaptive: tr.type === 'endurance', laps: tr.type === 'endurance' ? 2 : undefined });
+      while (!S.done) { const pr = S.run(chunk); yield { p: (k + (tr.type === 'endurance' ? Math.min(1, pr.progress * tr.laps / 2) : pr.progress)) / (tr.type === 'endurance' ? 1 + recon * 2 / tr.laps : total), label: tr.type === 'endurance' ? 'Due giri di ricognizione: il pilota impara il tracciato' : 'Giro di ricognizione ' + (k + 1) + ' di ' + recon + ': il pilota impara i limiti', t: pr.t }; }
       learn = S.learn;
     }
     M.prof = M.speedProfile(learn);
     const S = new Simulation(M, { learn });
-    while (!S.done) { const pr = S.run(chunk); yield { p: (recon + pr.progress) / total, label: tr.type === 'endurance' ? 'Endurance: giro ' + (Math.min(tr.laps, Math.floor(pr.progress * tr.laps) + 1)) + ' di ' + tr.laps : 'Prova cronometrata', t: pr.t }; }
+    while (!S.done) { const pr = S.run(chunk); yield { p: tr.type === 'endurance' ? (recon * 2 / tr.laps + pr.progress) / (1 + recon * 2 / tr.laps) : (recon + pr.progress) / total, label: tr.type === 'endurance' ? 'Endurance: giro ' + (Math.min(tr.laps, Math.floor(pr.progress * tr.laps) + 1)) + ' di ' + tr.laps : 'Prova cronometrata', t: pr.t }; }
     return S;
   }
   function runEvent(M, onProgress, chunk) {
@@ -1756,10 +1797,10 @@ var FSIM = (function () {
       zetaF: M.cw[0] / (2 * Math.sqrt(M.kw[0] * M.Fs0[0] / G)), zetaR: M.cw[2] / (2 * Math.sqrt(M.kw[2] * M.Fs0[2] / G)),
       vtop: M.ggv ? M.ggv.vtop * 3.6 : Math.min(M.n_max * M.Re / M.gear, 45) * 3.6,
       ayMax0: M.ggv ? M.ggv.ay[0] / G : null, ayMax20: M.ggv ? interp1(M.ggv.v, M.ggv.ay, 20) / G : null,
-      kappaPeak: M.kappaPeak, Re: M.Re, trackL: M.track ? M.track.L : null, laps: M.track ? M.track.laps : null, tQSS: M.prof ? M.prof.tQSS : null,
+      kappaPeak: M.kappaPeak, Re: M.Re, tyreName: M.tyreName, trackL: M.track ? M.track.L : null, laps: M.track ? M.track.laps : null, tQSS: M.prof ? M.prof.tQSS : null,
       pPeakMotor: (() => { let m = 0; for (let i = 0; i < M.mot_w.length; i++) m = Math.max(m, M.mot_w[i] * M.mot_t[i]); return m; })(),
       wheelLoads: M.Fz0, cpPack: M.m_cells * P.cp_cell,
-      wheelTorque: M.t_peak * M.gear * M.eta_g, warnings: M.warnings
+      wheelTorque: M.t_peak * M.gear * M.eta_g, nDrv: M.nDrv, drive: P.drive, warnings: M.warnings
     };
   }
 
@@ -1791,7 +1832,7 @@ var FSIM = (function () {
     return { soc: idx.map(i => soc[i]), v: idx.map(i => v[i]) };
   }
 
-  return { packResult, runEvent, runEventGen, GROUPS, SCHEMA, defaults, toSI, parseTIR, makeTyre, DEFAULT_TIR, buildTrack, prepare, Simulation, CH, CHI, info, parseMotorCSV, parseOCV, parseTrackCSV, interp1, G, DEG };
+  return { SRC, PRESETS, packResult, runEvent, runEventGen, GROUPS, SCHEMA, defaults, toSI, parseTIR, makeTyre, DEFAULT_TIR, buildTrack, prepare, Simulation, CH, CHI, info, parseMotorCSV, parseOCV, parseTrackCSV, interp1, G, DEG };
 })();
 if (typeof module !== 'undefined') module.exports = FSIM;
 </script>
@@ -2226,7 +2267,7 @@ var G3D = (function () {
   const h = (tag, attrs, html) => { const e = document.createElement(tag); if (attrs) for (const k in attrs) { if (k === 'class') e.className = attrs[k]; else if (k.startsWith('on')) e.addEventListener(k.slice(2), attrs[k]); else e.setAttribute(k, attrs[k]); } if (html != null) e.innerHTML = html; return e; };
   const fx = (v, d) => (v == null || !isFinite(v)) ? '–' : Number(v).toFixed(d == null ? 2 : d);
   const EVENTS = { acceleration: 'Acceleration', skidpad: 'Skidpad', autocross: 'Autocross', endurance: 'Endurance' };
-  const LS_KEY = 'fsae-ev-sim-setup-v1';
+  const LS_KEY = 'fsae-ev-sim-setup-v4';
 
   const S = { params: F.defaults(), assets: {}, step: 0, visited: new Set([0]), runs: [], cur: null, worker: null, busy: false, runCount: 0 };
   try { const sv = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (sv && sv.params) { Object.assign(S.params, sv.params); S.assets = sv.assets || {}; } } catch (e) { }
@@ -2271,8 +2312,8 @@ var G3D = (function () {
     mass: 'Le masse del veicolo. La massa dell\'accumulatore si calcola dalla configurazione delle celle (pagina Pacco batterie) e si somma a vettura e pilota.',
     susp: 'Rigidezze, smorzamento, barre antirollio, altezze da terra e cinematica. I valori sono riferiti alla ruota tramite il motion ratio. A destra trovi in tempo reale la ripartizione della rigidezza a rollio e le frequenze proprie.',
     aero: 'Deportanza e resistenza come coefficiente × area, bilanciamento sugli assi e condizioni ambiente.',
-    tyre: 'Carica il tuo file .tir (Magic Formula 5.2/PAC2002, 6.1 o 6.2): il modello legge i coefficienti di slip puro e combinato, i fattori di scala, il raggio e la rigidezza. Senza file si usa un pneumatico FSAE 10" generico.',
-    pt: 'Motori in-wheel con riduttore epicicloidale: trazione integrale (4 motori) o posteriore (2 motori, gli anteriori ruotano senza coppia). Puoi importare la curva coppia (o potenza) / giri da CSV, oppure usare quella parametrica.',
+    tyre: 'Di default c\'è il Pirelli FSAE Slick 185/40 R13 (9Z0481, MF 6.1) dell\'FE-02. Puoi caricare un altro .tir (Magic Formula 5.2/PAC2002, 6.1 o 6.2): il modello legge slip puro e combinato, pressione, fattori di scala, raggio e rigidezza, e specchia il file per il lato opposto (TYRESIDE).',
+    pt: 'Quattro motori in-wheel, ciascuno con riduttore epicicloidale: scegli se trainano tutti e quattro o solo i posteriori (come sull\'FE-02). Puoi importare la curva coppia (o potenza) / giri da CSV, oppure usare quella parametrica.',
     batt: 'Configurazione delle celle (S×P) e parametri del modello elettrico equivalente di Thevenin (R0 + R1‖C1). Puoi importare la curva OCV(SoC) da CSV.',
     cool: 'Layout del circuito di raffreddamento, radiatori e modello termico a parametri concentrati di avvolgimenti, carcasse e inverter.',
     ctrl: 'Pilota virtuale, torque vectoring, controllo di trazione e ABS, passo di integrazione.'
@@ -2299,20 +2340,23 @@ var G3D = (function () {
   function paramRow(s) {
     const v = S.params[s.id];
     const changed = String(v) !== String(s.def);
-    const help = s.help ? `<span class="help">${s.help}</span>` : '';
+    const src = F.SRC[s.id];
+    const SRCL = { tele: 'telemetria FE-02', tvsd: 'TVSD FE-02', deriv: 'derivato TVSD', stima: 'stima' };
+    const badge = src && !changed ? ` <span class="src ${src[0]}" title="${src[1].replace(/"/g, '&quot;')}">${SRCL[src[0]] || src[0]}</span>` : '';
+    const help = (s.help || src) ? `<span class="help">${[s.help, src && !changed ? (src[0] === 'stima' ? '⚠ ' : '📊 ') + src[1] : ''].filter(Boolean).join(' · ')}</span>` : '';
     if (s.type === 'sel') {
-      const r = h('div', { class: 'prow sel' + (changed ? ' changed' : ''), 'data-id': s.id }, `<label>${s.label}<span class="mod"></span>${help}</label>`);
+      const r = h('div', { class: 'prow sel' + (changed ? ' changed' : ''), 'data-id': s.id }, `<label>${s.label}${badge}<span class="mod"></span>${help}</label>`);
       const sel = h('select'); s.opts.forEach(o => sel.appendChild(h('option', { value: o[0] }, o[1]))); sel.value = v;
-      sel.addEventListener('change', () => { setParam(s.id, sel.value); if (['event', 'track_src', 'motor_src', 'cool_layout', 'cool_order'].includes(s.id)) { renderForm(); } renderSide(); });
+      sel.addEventListener('change', () => { setParam(s.id, sel.value); if (['event', 'track_src', 'motor_src', 'cool_layout', 'cool_order', 'tyre_src'].includes(s.id)) { renderForm(); } renderSide(); });
       r.appendChild(sel); return r;
     }
     if (s.type === 'bool') {
-      const r = h('div', { class: 'prow bool' + (changed ? ' changed' : ''), 'data-id': s.id }, `<label>${s.label}<span class="mod"></span>${help}</label>`);
+      const r = h('div', { class: 'prow bool' + (changed ? ' changed' : ''), 'data-id': s.id }, `<label>${s.label}${badge}<span class="mod"></span>${help}</label>`);
       const t = h('label', { class: 'toggle' }, `<input type="checkbox" ${v ? 'checked' : ''}><span></span>`);
       t.querySelector('input').addEventListener('change', e => { setParam(s.id, e.target.checked); renderSide(); });
       r.appendChild(t); return r;
     }
-    const r = h('div', { class: 'prow' + (changed ? ' changed' : ''), 'data-id': s.id }, `<label>${s.label}<span class="mod"></span>${help}</label>`);
+    const r = h('div', { class: 'prow' + (changed ? ' changed' : ''), 'data-id': s.id }, `<label>${s.label}${badge}<span class="mod"></span>${help}</label>`);
     const rg = h('input', { type: 'range', min: s.min, max: s.max, step: s.step, value: v });
     const nb = h('input', { type: 'number', min: s.min, max: s.max, step: s.step, value: v });
     rg.addEventListener('input', () => { nb.value = rg.value; setParam(s.id, Number(rg.value)); sideLive(); });
@@ -2337,6 +2381,7 @@ var G3D = (function () {
         S.assets[nameKey] = f.name; S.assets[textKey] = String(rd.result);
         if (kind === 'motor') S.params.motor_src = 'custom';
         if (kind === 'track') S.params.track_src = 'custom';
+        if (kind === 'tir') S.params.tyre_src = 'custom';
         persist(); renderForm(); renderSide(); scheduleInfo();
       };
       rd.readAsText(f);
@@ -2353,6 +2398,16 @@ var G3D = (function () {
     if (g.id === 'tyre') el.appendChild(uploadBox('tir', 'Carica file .tir', '.tir,.TIR,.txt', 'Sono supportati PAC2002 (FITTYP 6) e le versioni 5.2, 6.1 e 6.2. Il modello riconosce automaticamente la convenzione dei segni (ISO/TNO). I coefficienti mancanti valgono 0 e i fattori di scala 1.'));
     if (g.id === 'pt') el.appendChild(uploadBox('motor', 'Carica curva motore (CSV)', '.csv,.txt', 'Colonne: giri [rpm], coppia [N·m]. Se l\'intestazione contiene "kW", "power" o "potenza", la seconda colonna è letta come potenza in kW. Separatori ammessi: virgola, punto e virgola o tabulazione.'));
     if (g.id === 'batt') el.appendChild(uploadBox('ocv', 'Carica curva OCV (CSV)', '.csv,.txt', 'Colonne: SoC [0–1 oppure %], tensione a vuoto della cella [V].'));
+    if (g.id === 'event') {
+      const pc = h('div', { class: 'upload', style: 'flex-wrap:wrap' });
+      pc.innerHTML = '<b>Preset vettura</b>';
+      const sel = h('select'); for (const k in F.PRESETS) sel.appendChild(h('option', { value: k }, F.PRESETS[k].name)); sel.value = S.preset || 'fe02';
+      const ap = h('button', { class: 'btn sm pri' }, 'Applica');
+      ap.addEventListener('click', () => modal('Applicare il preset?', `<p class="note">I parametri della vettura verranno sostituiti con quelli di <b>${F.PRESETS[sel.value].name}</b>. La prova scelta e i file caricati restano invariati.</p>`, [['Annulla'], ['Applica', () => applyPreset(sel.value), 'pri']]));
+      pc.appendChild(sel); pc.appendChild(ap);
+      pc.appendChild(h('span', { class: 'note', style: 'flex-basis:100%' }, 'Provenienza dei valori: <span class="src tele">telemetria FE-02</span> (log di novembre 2026), <span class="src tvsd">TVSD FE-02</span> (documento FSG26), <span class="src deriv">derivato TVSD</span> (calcolato da dati del TVSD), <span class="src stima">stima</span> (ipotesi da verificare). I parametri senza etichetta sono valori tipici FSAE.'));
+      el.appendChild(pc);
+    }
     if (g.id === 'event') el.appendChild(uploadBox('track', 'Importa tracciato (CSV)', '.csv,.txt', 'Colonne: x, y della mezzeria in metri (per esempio da GPS convertito in coordinate locali). Il tracciato è considerato chiuso se l\'ultimo punto torna vicino al primo. Il file viene ricampionato e lisciato.'));
     const rows = h('div');
     for (const s of F.SCHEMA) {
@@ -2382,7 +2437,7 @@ var G3D = (function () {
   }
   function updateSummary() {
     const el = $('sumBox'); if (!el || !INFO || INFO.error) return;
-    el.innerHTML = `<div>Massa <b>${fx(INFO.m, 1)} kg</b></div><div>Pacco <b>${INFO.nS}S${INFO.nP}P</b> · <b>${fx(INFO.Vmax, 0)} V</b></div><div>Energia <b>${fx(INFO.Ekwh, 2)} kWh</b></div><div>Coppia ruota <b>${fx(INFO.wheelTorque, 0)} N·m</b></div><div>V max <b>${fx(INFO.vtop, 0)} km/h</b></div>`;
+    el.innerHTML = `<div>Massa <b>${fx(INFO.m, 1)} kg</b></div><div>Pacco <b>${INFO.nS}S${INFO.nP}P</b> · <b>${fx(INFO.Vmax, 0)} V</b></div><div>Energia <b>${fx(INFO.Ekwh, 2)} kWh</b></div><div>Trazione <b>${INFO.drive === 'awd' ? '4WD' : 'posteriore'}</b> · <b>${fx(INFO.wheelTorque, 0)} N·m</b>/ruota</div><div>V max <b>${fx(INFO.vtop, 0)} km/h</b></div>`;
   }
   const kv = (rows) => '<div class="kv">' + rows.map(r => `<span>${r[0]}</span><span class="${r[2] || ''}">${r[1]}</span>`).join('') + '</div>';
   let trackCache = { key: '', tr: null };
@@ -2453,7 +2508,7 @@ var G3D = (function () {
           CH.xy(c2, cu.fx.map((y, k) => ({ x: cu.kappa, y, label: 'Fz ' + Math.round(cu.loads[k]) + ' N' })), { xlabel: 'κ [%]' });
         });
         const pk = ty.peakFy(ty.FNOMIN, 0), pkx = ty.peakFx(ty.FNOMIN, 1);
-        card('Caratteristiche', kv([['File', S.assets.tirName || 'pneumatico predefinito'], ['Formulazione', ty.mf61 ? 'MF 6.1 / 6.2' : 'MF 5.2 / PAC2002'], ['FNOMIN', fx(ty.FNOMIN, 0) + ' N'], ['Raggio indeformato', fx(ty.R0 * 1000, 1) + ' mm'], ['μy di picco a FNOMIN', fx(pk.f / ty.FNOMIN, 2)], ['Deriva di picco', fx(pk.a * 180 / Math.PI, 1) + ' °'], ['μx di picco a FNOMIN', fx(pkx.f / ty.FNOMIN, 2)], ['Slip longitudinale di picco', fx(pkx.k * 100, 1) + ' %']]));
+        card('Caratteristiche', kv([['Pneumatico', I.tyreName || '–'], ['Formulazione', ty.mf61 ? 'MF 6.1 / 6.2' : 'MF 5.2 / PAC2002'], ['FNOMIN', fx(ty.FNOMIN, 0) + ' N'], ['Raggio indeformato', fx(ty.R0 * 1000, 1) + ' mm'], ['μy di picco a FNOMIN', fx(pk.f / ty.FNOMIN, 2)], ['Deriva di picco', fx(pk.a * 180 / Math.PI, 1) + ' °'], ['μx di picco a FNOMIN', fx(pkx.f / ty.FNOMIN, 2)], ['Slip longitudinale di picco', fx(pkx.k * 100, 1) + ' %']]));
         if (ty.warnings.length) card('Avvisi', ty.warnings.map(w => `<div class="warnbox">${w}</div>`).join(''));
       }
     }
@@ -2464,7 +2519,7 @@ var G3D = (function () {
         for (let i = 0; i < M.mot_w.length; i++) { rpm.push(M.mot_w[i] * 30 / Math.PI); T.push(M.mot_t[i]); Pw.push(M.mot_w[i] * M.mot_t[i] / 1000); }
         const cv = h('canvas', { class: 'plot' }); card('Curva del motore (singolo)', cv);
         requestAnimationFrame(() => CH.xy(cv, [{ x: rpm, y: T, label: 'Coppia [N·m]' }, { x: rpm, y: Pw, label: 'Potenza [kW]' }], { xlabel: 'rpm', y0: 0 }));
-        card('Trasmissione', kv([['Coppia max alla ruota', fx(I.wheelTorque, 0) + ' N·m'], ['Forza di trazione max (4 ruote)', fx(4 * I.wheelTorque / I.Re, 0) + ' N'], ['→ accelerazione limite da coppia', fx(4 * I.wheelTorque / I.Re / I.m / 9.81, 2) + ' g'], ['Potenza di picco (4 motori)', fx(4 * I.pPeakMotor / 1000, 1) + ' kW'], ['Limite di potenza FS', fx(P.p_lim / 1000, 0) + ' kW'], ['Velocità massima (limite giri)', fx(I.vtop, 1) + ' km/h'], ['Raggio di rotolamento', fx(I.Re * 1000, 1) + ' mm'], ['Inerzia equivalente per ruota', fx(MODEL_L.Jw, 3) + ' kg·m²']]));
+        card('Trasmissione', kv([['Coppia max alla ruota', fx(I.wheelTorque, 0) + ' N·m'], ['Forza di trazione max (' + I.nDrv + ' ruote trainanti)', fx(I.nDrv * I.wheelTorque / I.Re, 0) + ' N'], ['→ accelerazione limite da coppia', fx(I.nDrv * I.wheelTorque / I.Re / I.m / 9.81, 2) + ' g'], ['Potenza di picco (' + I.nDrv + ' motori)', fx(I.nDrv * I.pPeakMotor / 1000, 1) + ' kW'], ['Limite di potenza FS', fx(P.p_lim / 1000, 0) + ' kW'], ['Velocità massima (limite giri)', fx(I.vtop, 1) + ' km/h'], ['Raggio di rotolamento', fx(I.Re * 1000, 1) + ' mm'], ['Inerzia equivalente per ruota', fx(MODEL_L.Jw, 3) + ' kg·m²']]));
       }
     }
     if (g === 'batt') {
@@ -2670,7 +2725,7 @@ var G3D = (function () {
     }
     // storico
     let hrows = '';
-    S.runs.slice().reverse().forEach(r => {
+    S.runs.slice().reverse().filter(r => !r.measured).forEach(r => {
       const d = diffParams(r.params);
       hrows += `<tr><td>${r.name}</td><td>${fx(r.results.time, 3)}</td><td>${fx(r.results.E_net, 3)}</td><td>${fx(r.results.TwMax, 0)}</td><td style="text-align:left;font-family:var(--sans);color:var(--dim)">${d}</td></tr>`;
     });
@@ -2712,7 +2767,7 @@ var G3D = (function () {
     if (ls.value === 'all' && run.event === 'endurance' && !TS._lapInit) { const [a] = bestLapRange(run); const k = run.laps.findIndex(r => r[0] === a); if (k >= 0) ls.value = k; TS._lapInit = true; }
     // ref
     const rs = $('refSel'); const prevRef = rs.value; rs.innerHTML = '<option value="">—</option>';
-    S.runs.forEach(r => { if (r !== run && r.event === run.event) rs.appendChild(h('option', { value: r.id }, r.name + ' · ' + fx(r.results.time, 2) + ' s')); });
+    S.runs.forEach(r => { if (r !== run && (r.event === run.event || r.measured)) rs.appendChild(h('option', { value: r.id }, r.name + (r.measured ? '' : ' · ' + fx(r.results.time, 2) + ' s'))); });
     rs.value = [...rs.options].some(o => o.value === prevRef) ? prevRef : '';
     // canali
     const cl = $('chlist');
@@ -2749,7 +2804,7 @@ var G3D = (function () {
       chs.forEach((c, k) => {
         if (run.chi[c] == null) return;
         p.series.push({ x: sl.x, y: run.ch(c).subarray(sl.a, sl.b + 1), color: CH.pal[k % 8], label: run.log.labels[run.chi[c]], unit: run.log.units[run.chi[c]] });
-        if (rsl) p.series.push({ x: rsl.x, y: ref.ch(c).subarray(rsl.a, rsl.b + 1), color: CH.pal[k % 8] + '99', label: '↳ ' + ref.name, unit: '', ref: true });
+        if (rsl && ref.chi[c] != null && ref.ch(c).subarray(rsl.a, rsl.b + 1).some(isFinite)) p.series.push({ x: rsl.x, y: ref.ch(c).subarray(rsl.a, rsl.b + 1), color: CH.pal[k % 8] + '99', label: '↳ ' + ref.name, unit: '', ref: true });
       });
     });
     G.cursor = null; G.draw();
@@ -2764,6 +2819,46 @@ var G3D = (function () {
     CH.gg($('tgg'), run.ch('ay').subarray(sl.a, sl.b + 1), run.ch('ax').subarray(sl.a, sl.b + 1), run.ch('v').subarray(sl.a, sl.b + 1), { lim: 2.5, cursor: i != null ? i - sl.a : null });
   }
   window.addEventListener('resize', () => { if (S.view === 'tele' && TS.group) { TS.group.draw(); teleCursor(null); } });
+  const MEAS_MAP = [[/^(t|time|tempo|t_s|timestamp)$/, 't'], [/^(v|speed|velocita|velocità|vel|v_kmh|speed_kmh)$/, 'v'], [/^(gps|gps_fine|cam_speed)$/, 'v_gps'],
+    [/^(ax|a_x|iax|acc_x)$/, 'ax'], [/^(ay|a_y|iay|acc_y)$/, 'ay'], [/^(apps|thr|throttle|acceleratore)$/, 'thr'], [/^(brk|brake|freno)$/, 'brk'],
+    [/^(p|power|potenza|pbat|power_kw)$/, 'Pbat'], [/^(u|pack_v|vbat|tensione|tensione_hv)$/, 'Vbat'], [/^(i|pack_i|ibat|corrente|corrente_hv)$/, 'Ibat'], [/^soc$/, 'soc'],
+    [/^tm1$/, 'TwFL'], [/^tm2$/, 'TwFR'], [/^tm3$/, 'TwRL'], [/^tm4$/, 'TwRR'], [/^(ti1|tigbt1)$/, 'TiFL'], [/^(ti2|tigbt2)$/, 'TiFR'], [/^(ti3|tigbt3)$/, 'TiRL'], [/^(ti4|tigbt4)$/, 'TiRR'],
+    [/^(tc|cell_t|tcell)$/, 'Tcell'], [/^(cmin|cell_vmin)$/, 'Vcell'], [/^rpm1$/, 'nFL'], [/^rpm2$/, 'nFR'], [/^rpm3$/, 'nRL'], [/^rpm4$/, 'nRR'],
+    [/^(x|pos_e|east)$/, 'x'], [/^(y|pos_n|north)$/, 'y'], [/^(yaw_rate|igz|r|imbardata)$/, 'r'], [/^(wt3)$/, 'wt3'], [/^(wt4)$/, 'wt4'], [/^(roll|iroll)$/, 'roll'], [/^(pitch|ipitch)$/, 'pitch']];
+  function importMeasured(text, name) {
+    const lines = String(text).split(/\r?\n/).filter(l => l.trim());
+    const sep = [';', '\t', ','].find(c => lines[0].includes(c)) || ',';
+    const head = lines[0].split(sep).map(x => x.trim().toLowerCase().replace(/\s*[\[(].*?[\])]/g, '').replace(/["']/g, '').replace(/\s+/g, '_'));
+    const map = head.map(hd => { const m = MEAS_MAP.find(([re]) => re.test(hd)); return m ? m[1] : null; });
+    if (!map.includes('t') || !(map.includes('v') || map.includes('v_gps'))) throw new Error('servono almeno le colonne del tempo (t, time, tempo) e della velocità (v, speed). Intestazioni trovate: ' + head.join(', '));
+    const rows = lines.slice(1).map(l => l.split(sep).map(x => { x = x.trim(); if (sep === ';') x = x.replace(',', '.'); return x === '' ? NaN : Number(x); }));
+    const n = rows.length; const run = S.cur; const L = run.log;
+    const data = L.names.map(() => new Float32Array(n).fill(NaN));
+    const col = k => map.indexOf(k);
+    const P = F.toSI(run.params);
+    rows.forEach((r, i) => {
+      map.forEach((k, j) => { if (!k) return; let val = r[j]; if (!isFinite(val)) return;
+        if (k === 'v_gps') { if (col('v') < 0) k = 'v'; else return; }
+        if (k === 'wt3' || k === 'wt4') { k = k === 'wt3' ? 'TRL' : 'TRR'; val = val / (P.gear * P.eta_g); }
+        const ci = run.chi[k]; if (ci != null) data[ci][i] = val; });
+    });
+    const t = data[run.chi.t], v = data[run.chi.v]; const t0 = t[0];
+    for (let i = 0; i < n; i++) t[i] -= t0;
+    const sArr = data[run.chi.s]; let acc = 0; sArr[0] = 0;
+    for (let i = 1; i < n; i++) { const dv = (isFinite(v[i]) ? v[i] : 0) / 3.6; acc += Math.max(0, dv) * Math.max(0, t[i] - t[i - 1]); sArr[i] = acc; }
+    data[run.chi.lap].fill(0);
+    S.runCount++;
+    const m = { id: S.runCount, name: 'Misura: ' + name, event: run.event, measured: true, params: run.params, results: { time: t[n - 1], lapTimes: [] }, log: { names: L.names, units: L.units, labels: L.labels, data }, geo: run.geo, info: run.info, chi: run.chi, laps: [[0, n - 1]] };
+    m.ch = k => m.log.data[m.chi[k]];
+    S.runs.push(m);
+    return { m, mapped: map.filter(Boolean).length, n };
+  }
+  $('measBtn').addEventListener('click', () => $('measFile').click());
+  $('measFile').addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return; const rd = new FileReader();
+    rd.onload = () => { try { const r = importMeasured(rd.result, f.name); renderTele(); $('refSel').value = String(r.m.id); $('xaxis').value = 's'; drawTele(); modal('Run misurato importato', `<p class="note">${r.n} campioni, ${r.mapped} colonne riconosciute. Il run è sovrapposto con il tratteggio. Usa l'asse X <b>Distanza</b> per confrontarlo con la simulazione: la distanza è integrata dalla velocità misurata.</p>`); } catch (err) { modal('Importazione non riuscita', String(err.message || err)); } };
+    rd.readAsText(f); e.target.value = '';
+  });
   $('csvBtn').addEventListener('click', () => {
     const run = S.cur; if (!run) return;
     const n = run.log.names, u = run.log.units, d = run.log.data;
@@ -2779,13 +2874,7 @@ var G3D = (function () {
     (buttons || [['Chiudi', null, 'pri']]).forEach(([lab, fn, cls]) => { const b = h('button', { class: 'btn ' + (cls || '') }, lab); b.addEventListener('click', () => { if (!fn || fn(b) !== false) d.remove(); }); row.appendChild(b); });
     box.appendChild(row); d.appendChild(box); document.body.appendChild(d); return d;
   }
-  async function download(name, text, type) {
-    // pagina pubblicata come Artifact claude.ai: salvataggio tramite la capability "downloads"
-    const dl = window.claude && window.claude.use ? await window.claude.use('downloads').catch(() => null) : null;
-    if (dl) {
-      try { await dl.save({ filename: name, data: text }); return; }
-      catch (e) { if (e && (e.code === 'cancelled' || e.code === 'declined')) return; }
-    }
+  function download(name, text, type) {
     if (EMBED) {
       modal('Download non disponibile in questa anteprima', `<p class="note">La finestra di anteprima blocca i download. Il salvataggio diretto su file funziona nella versione offline (apri il file <b>FSAE_EV_Simulator.html</b> con Chrome o Edge). Qui puoi copiare il contenuto di <b>${name}</b> negli appunti (${(text.length / 1024).toFixed(0)} KB) e incollarlo in un file di testo.</p>`,
         [['Copia negli appunti', b => { navigator.clipboard.writeText(text).then(() => { b.textContent = '✓ Copiato'; }, () => { b.textContent = 'Copia non consentita'; }); return false; }, 'pri'], ['Chiudi']]);
@@ -2946,13 +3035,16 @@ var G3D = (function () {
     window.addEventListener('keydown', e => { if (S.view === 'replay' && e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); $('playBtn').click(); } });
   })();
 
+  function applyPreset(k) {
+    const ev = S.params.event, keepEv = ['event', 'track_src', 'endu_dist', 'driver_change', 'skid_r', 'track_hw', 'racing_line', 'dt'];
+    const keep = {}; keepEv.forEach(x => keep[x] = S.params[x]);
+    S.params = Object.assign(F.defaults(), F.PRESETS[k].values, keep); S.preset = k;
+    persist(); evQ.value = ev; computeInfo(); renderSteps(); renderForm(); renderSide();
+  }
   /* ====================== MENU ====================== */
   $('menuBtn').addEventListener('click', e => { e.stopPropagation(); $('menu').classList.toggle('on'); });
   document.addEventListener('click', () => $('menu').classList.remove('on'));
   $('runBtn').addEventListener('click', runSim);
-  // Setup FE-02 (FE-02-Data-Analysis/simulator/FE02_setup.json): parametri misurati o dal firmware; vedi simulator/README.md per le fonti e i valori da confermare
-  const FE02_SETUP = {"format":"fsae-ev-sim","version":1,"params":{"event":"endurance","track_src":"custom","racing_line":false,"endu_dist":1.5,"driver_change":false,"skid_r":8550,"track_hw":2.5,"m_car":242.4,"m_driver":79.4,"acc_ovh":1.45,"wf":47,"h_cg":250,"m_u":11,"h_u":203,"L":1700,"tf":1200,"tr":1200,"Izz":105,"Ixx":28,"Iyy":90,"k_f":45,"k_r":50,"mr_f":1,"mr_r":1,"arb_f":30,"arb_r":4,"c_f":1900,"c_r":2000,"rh_f":35,"rh_r":40,"bump_tr":25,"rc_f":30,"rc_r":30,"anti_dive":15,"anti_squat":15,"camb_f":-1.5,"camb_r":-1.5,"cg_f":0.55,"cg_r":0.45,"toe_f":0,"toe_r":0.1,"ack":30,"steer_max":28,"ClA":0,"CdA":0.27,"aero_bal":45,"h_cp":450,"aero_rh":0.3,"rho":1.18,"t_amb":12,"mu_scale":1,"p_tyre":83,"kt":95,"relax":220,"crr":0.082,"r_roll":231,"drive":"rwd","motor_src":"param","t_peak":10.9,"n_base":14000,"n_max":18600,"v_curve":540,"gear":14.5,"eta_g":96,"p_lim":40,"p_endu":40,"k_cu":3,"k_fe":15,"k_fe2":0.8,"eta_inv":98,"j_rot":2.7,"j_whl":0.22,"p_lv":0,"regen":false,"regen_t":100,"regen_p":40,"bias":65,"n_s":144,"n_p":4,"c_ah":4,"v_cmax":4.2,"v_cmin":3,"r0":12,"r1":4,"tau1":25,"i_dis":45,"i_chg":12,"m_cell":70,"cp_cell":950,"ha_cell":0.15,"soc0":70,"t_cell0":20,"t_cell_max":60,"cool_layout":"two_lr","cool_order":"inv_first","n_rad":1,"a_rad":900,"ua_rad":2300,"k_ram":0.4,"fan_v":4.5,"fan_on":40,"flow":10,"glycol":0,"v_cool":1.4,"ua_mot":55,"g_wh":14,"c_wind":1100,"c_hous":3200,"tw_der":120,"tw_max":145,"ua_inv":30,"c_inv":700,"ti_der":70,"ti_max":85,"t_cool0":20,"aggr":94,"preview":0.3,"tv_on":false,"tv_kp":25,"tv_k":0.3,"tv_max":1500,"tc_on":false,"tc_slip":0,"dt":1},"assets":{"trackText":"2.31,40.25\n2.38,41.25\n2.48,42.25\n2.58,43.24\n2.67,44.24\n2.76,45.23\n2.85,46.23\n2.96,47.22\n3.07,48.22\n3.19,49.21\n3.29,50.20\n3.35,51.20\n3.42,52.20\n3.49,53.20\n3.55,54.19\n3.63,55.19\n3.70,56.19\n3.80,57.18\n3.88,58.18\n3.96,59.18\n4.06,60.17\n4.17,61.17\n4.29,62.16\n4.39,63.15\n4.58,64.14\n4.81,65.11\n5.02,66.09\n5.19,67.07\n5.32,68.06\n5.48,69.05\n5.58,70.04\n5.54,71.04\n5.48,72.04\n5.32,73.02\n4.99,73.97\n4.59,74.88\n4.02,75.70\n3.31,76.40\n2.48,76.95\n1.52,77.17\n0.53,77.05\n-0.44,76.83\n-1.16,76.16\n-1.85,75.43\n-2.44,74.63\n-2.92,73.75\n-3.25,72.81\n-3.46,71.83\n-3.59,70.84\n-3.73,69.85\n-3.88,68.86\n-3.95,67.87\n-3.94,66.87\n-3.97,65.87\n-4.03,64.87\n-4.04,63.87\n-4.01,62.87\n-4.01,61.87\n-4.07,60.87\n-4.12,59.88\n-4.11,58.88\n-4.04,57.88\n-4.03,56.88\n-4.08,55.88\n-4.16,54.88\n-4.23,53.89\n-4.24,52.89\n-4.25,51.89\n-4.24,50.89\n-4.22,49.89\n-4.22,48.89\n-4.23,47.89\n-4.25,46.89\n-4.30,45.89\n-4.35,44.89\n-4.43,43.89\n-4.46,42.89\n-4.47,41.89\n-4.46,40.89\n-4.43,39.89\n-4.40,38.90\n-4.45,37.90\n-4.48,36.90\n-4.50,35.90\n-4.51,34.90\n-4.52,33.90\n-4.52,32.90\n-4.50,31.90\n-4.50,30.90\n-4.53,29.90\n-4.58,28.90\n-4.62,27.90\n-4.65,26.90\n-4.67,25.90\n-4.68,24.90\n-4.67,23.90\n-4.69,22.90\n-4.70,21.90\n-4.73,20.90\n-4.73,19.90\n-4.75,18.90\n-4.78,17.90\n-4.81,16.90\n-4.82,15.90\n-4.83,14.90\n-4.84,13.90\n-4.87,12.90\n-4.91,11.91\n-4.95,10.91\n-4.98,9.91\n-5.01,8.91\n-5.03,7.91\n-5.06,6.91\n-5.09,5.91\n-5.12,4.91\n-5.15,3.91\n-5.18,2.91\n-5.23,1.91\n-5.27,0.91\n-5.30,-0.09\n-5.34,-1.09\n-5.37,-2.09\n-5.39,-3.09\n-5.50,-4.08\n-5.59,-5.07\n-5.62,-6.07\n-5.63,-7.07\n-5.66,-8.07\n-5.68,-9.07\n-5.69,-10.07\n-5.71,-11.07\n-5.72,-12.07\n-5.71,-13.07\n-5.69,-14.07\n-5.68,-15.07\n-5.70,-16.07\n-5.72,-17.07\n-5.73,-18.07\n-5.76,-19.07\n-5.78,-20.07\n-5.80,-21.07\n-5.80,-22.07\n-5.80,-23.07\n-5.85,-24.07\n-5.87,-25.07\n-5.89,-26.07\n-5.90,-27.07\n-5.91,-28.07\n-5.94,-29.07\n-5.94,-30.07\n-5.95,-31.07\n-5.97,-32.07\n-5.99,-33.07\n-6.00,-34.07\n-6.00,-35.07\n-6.02,-36.07\n-6.06,-37.07\n-6.12,-38.06\n-6.15,-39.06\n-6.15,-40.06\n-6.15,-41.06\n-6.15,-42.06\n-6.13,-43.06\n-6.11,-44.06\n-6.07,-45.06\n-6.02,-46.06\n-5.98,-47.06\n-5.94,-48.06\n-5.89,-49.06\n-5.77,-50.05\n-5.60,-51.04\n-5.40,-52.02\n-5.12,-52.97\n-4.77,-53.91\n-4.32,-54.80\n-3.72,-55.60\n-3.03,-56.33\n-2.23,-56.93\n-1.37,-57.42\n-0.45,-57.80\n0.53,-58.03\n1.53,-58.06\n2.52,-58.00\n3.51,-57.86\n4.48,-57.61\n5.36,-57.14\n6.17,-56.56\n6.93,-55.91\n7.68,-55.24\n8.33,-54.49\n8.84,-53.63\n9.29,-52.74\n9.75,-51.85\n10.15,-50.93\n10.50,-50.00\n10.81,-49.05\n11.02,-48.07\n11.25,-47.10\n11.47,-46.12\n11.67,-45.14\n11.88,-44.16\n12.09,-43.19\n12.29,-42.21\n12.52,-41.23\n12.74,-40.26\n12.92,-39.27\n13.07,-38.29\n13.21,-37.30\n13.36,-36.31\n13.48,-35.31\n13.59,-34.32\n13.70,-33.33\n13.83,-32.34\n13.96,-31.34\n14.07,-30.35\n14.16,-29.35\n14.24,-28.36\n14.34,-27.36\n14.43,-26.37\n14.53,-25.37\n14.60,-24.37\n14.67,-23.38\n14.76,-22.38\n14.76,-21.38\n14.66,-20.39\n14.53,-19.40\n14.42,-18.40\n14.29,-17.41\n14.05,-16.44\n13.70,-15.50\n13.34,-14.57\n12.98,-13.64\n12.57,-12.73\n12.09,-11.85\n11.51,-11.03\n10.90,-10.24\n10.26,-9.47\n9.61,-8.71\n8.85,-8.07\n8.06,-7.47\n7.20,-6.95\n6.28,-6.55\n5.32,-6.30\n4.36,-6.49\n3.45,-6.90\n2.52,-7.24\n1.64,-7.71\n0.82,-8.28\n0.08,-8.95\n-0.54,-9.72\n-0.96,-10.63\n-1.33,-11.56\n-1.60,-12.52\n-1.72,-13.51\n-1.69,-14.51\n-1.54,-15.49\n-1.30,-16.46\n-0.88,-17.37\n-0.42,-18.26\n0.10,-19.11\n0.73,-19.89\n1.39,-20.64\n2.00,-21.43\n2.60,-22.23\n3.21,-23.02\n3.81,-23.82\n4.37,-24.65\n4.88,-25.51\n5.34,-26.39\n5.66,-27.34\n5.88,-28.31\n5.94,-29.31\n5.91,-30.31\n5.80,-31.30\n5.61,-32.27\n5.23,-33.19\n4.67,-34.02\n3.95,-34.72\n3.18,-35.35\n2.37,-35.94\n1.48,-36.38\n0.51,-36.64\n-0.48,-36.60\n-1.48,-36.54\n-2.47,-36.43\n-3.36,-35.99\n-4.12,-35.36\n-4.93,-34.76\n-5.69,-34.11\n-6.21,-33.28\n-6.57,-32.35\n-6.80,-31.37\n-6.95,-30.38\n-7.04,-29.39\n-7.14,-28.39\n-7.19,-27.40\n-7.17,-26.40\n-7.10,-25.40\n-6.98,-24.41\n-6.82,-23.42\n-6.68,-22.43\n-6.55,-21.44\n-6.43,-20.45\n-6.28,-19.46\n-6.09,-18.48\n-5.89,-17.50\n-5.70,-16.52\n-5.52,-15.53\n-5.36,-14.55\n-5.17,-13.56\n-5.00,-12.58\n-4.83,-11.59\n-4.64,-10.61\n-4.44,-9.63\n-4.21,-8.66\n-4.01,-7.68\n-3.81,-6.70\n-3.64,-5.71\n-3.47,-4.73\n-3.31,-3.74\n-3.14,-2.76\n-2.99,-1.77\n-2.86,-0.78\n-2.77,0.22\n-2.66,1.21\n-2.54,2.21\n-2.43,3.20\n-2.30,4.19\n-2.16,5.18\n-2.04,6.17\n-1.91,7.17\n-1.80,8.16\n-1.69,9.15\n-1.58,10.15\n-1.49,11.14\n-1.39,12.14\n-1.29,13.13\n-1.20,14.13\n-1.11,15.13\n-1.01,16.12\n-0.91,17.12\n-0.81,18.11\n-0.70,19.10\n-0.62,20.10\n-0.55,21.10\n-0.50,22.10\n-0.48,23.10\n-0.50,24.10\n-0.51,25.10\n-0.53,26.10\n-0.53,27.10\n-0.52,28.10\n-0.51,29.10\n-0.47,30.10\n-0.43,31.10\n-0.39,32.09\n-0.36,33.09\n-0.32,34.09\n-0.29,35.09\n-0.27,36.09\n-0.25,37.09\n-0.19,38.09\n-0.12,39.09\n","trackName":"FE02_track_Ferrara_2026-11-08_run20_lap12.csv"}};
-  $('mFE02').addEventListener('click', () => { S.params = Object.assign(F.defaults(), JSON.parse(JSON.stringify(FE02_SETUP.params))); S.assets = Object.assign({}, FE02_SETUP.assets); persist(); evQ.value = S.params.event; INFO = null; computeInfo(); renderSteps(); renderForm(); renderSide(); });
   $('mSave').addEventListener('click', () => download('setup_fsae_ev.json', JSON.stringify({ format: 'fsae-ev-sim', version: 1, params: S.params, assets: S.assets }, null, 1), 'application/json'));
   $('mLoad').addEventListener('click', () => $('fileSetup').click());
   $('fileSetup').addEventListener('change', e => {
