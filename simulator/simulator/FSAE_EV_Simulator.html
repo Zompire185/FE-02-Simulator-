@@ -194,6 +194,7 @@ table.tb tr.best td{color:var(--ok)}
   <div class="menu" id="menu">
     <button id="mSave">💾 Salva setup (.json)</button>
     <button id="mLoad">📂 Carica setup (.json)</button>
+    <button id="mFE02" title="Preset dei test di novembre 2026, endurance di 4 giri sulla pista di prova registrata con la GPS GoPro (08/11/2026)">🏎️ Setup FE-02 · pista GPS</button>
     <button id="mReset">↺ Ripristina valori predefiniti</button>
     <button id="mAbout">ℹ︎ Modello fisico e ipotesi</button>
   </div>
@@ -745,7 +746,8 @@ var FSIM = (function () {
     if (P.event === 'acceleration') {
       const ds = 0.5, n = Math.round(160 / ds) + 1, xs = new Float64Array(n), ys = new Float64Array(n);
       for (let i = 0; i < n; i++) { xs[i] = i * ds; ys[i] = 0; }
-      return finalizeTrack('Acceleration 75 m', xs, ys, false, { type: 'accel', halfW: hw, finish: 75, stopAt: 160 });
+      // regolamento FS: vettura ferma con il muso 0,30 m dietro la linea di partenza; il tempo parte al passaggio sulla linea
+      return finalizeTrack('Acceleration 75 m', xs, ys, false, { type: 'accel', halfW: hw, startLine: 0.3, finish: 75.3, stopAt: 160 });
     }
     if (P.event === 'skidpad') {
       const R = P.skid_r || 8.55, ds = 0.25;
@@ -1058,9 +1060,24 @@ var FSIM = (function () {
       axA.push(ax);
       // frenata
       let bx = 1.2 * G;
+      // freno rigenerativo disponibile sulle ruote motrici: limite di coppia e di potenza
+      const regW = P.regen ? Math.min(P.regen_t * M.t_peak * M.gear / M.eta_g / M.Re, interp1(M.mot_w, M.mot_t, Math.min(v / M.Re * M.gear, M.n_max * 0.999)) * M.gear / M.eta_g / M.Re) : 0;
+      const regTot = v > 1.5 ? Math.min(M.nDrv * regW, P.regen_p / Math.max(v, 1)) : 0;
       for (let it = 0; it < 12; it++) {
         const dz = M.m * bx * M.h / M.L / 2;
-        const F = 2 * (pFx(baseF / 2 + dz, -1) + pFx(Math.max(baseR / 2 - dz, 10), -1)) * 0.96;
+        const capF = 2 * pFx(baseF / 2 + dz, -1), capR = 2 * pFx(Math.max(baseR / 2 - dz, 10), -1);
+        let F;
+        if (P.tc_on) {
+          // con ABS il pilota può portare entrambi gli assi al limite: decelerazione ideale
+          F = capF + capR;
+        } else {
+          // senza ABS la ripartizione idraulica decide quale asse blocca per primo
+          const shF = M.drv[0] ? 0.5 : 0, regF = regTot * shF, regR = regTot - regF;
+          const bias = clamp(P.bias, 0.01, 0.99);
+          const Fh = Math.max(0, Math.min((capF - regF) / bias, (capR - regR) / (1 - bias)));
+          F = Math.min(capF + capR, regF + regR + Fh);
+        }
+        F *= 0.96;
         const bxn = (F + Fd + P.crr * (M.m * G + Fa) + P.f_mech) / M.m;
         bx = 0.5 * bx + 0.5 * bxn;
       }
@@ -1105,7 +1122,7 @@ var FSIM = (function () {
     }
     if (tr.closed) { // il primo giro parte da fermo: profilo separato
       const vf0 = new Float64Array(n); v = 0;
-      for (let i = 0; i < n; i++) { v = Math.min(v, vlim[i]); vf0[i] = v; const ay = v * v * Math.abs(tr.k[i]); const ayl = interp1(g.v, g.ay, v) * ag; const r = Math.min(1, ay / Math.max(ayl, 1e-3)); const axm = interp1(g.v, g.axA, v) * Math.sqrt(Math.max(0.02, 1 - r * r)); v = Math.sqrt(v * v + 2 * Math.max(axm, 0) * ds); }
+      for (let i = 0; i < n; i++) { v = Math.min(v, vlim[i]); vf0[i] = v; const ay = v * v * Math.abs(tr.k[i]); const ayl = interp1(g.v, g.ay, v) * ag; const r = Math.min(1, ay / Math.max(ayl, 1e-3)); const axm = interp1(g.v, g.axA, v) * Math.sqrt(Math.max(0.02, 1 - r * r)) * Math.min(1, ag + 0.03); v = Math.sqrt(v * v + 2 * Math.max(axm, 0) * ds); }
       M.vf0 = vf0;
     }
     // backward
@@ -1134,9 +1151,22 @@ var FSIM = (function () {
       }
       // se ci si ferma, forward non serve
     }
-    // profilo QSS: tempo stimato
-    let tq = 0;
-    for (let i = 1; i < n; i++) tq += ds / Math.max(0.5 * (Math.min(vb[i], (M.vf0 || vf)[i]) + Math.min(vb[i - 1], (M.vf0 || vf)[i - 1])), 0.3);
+    // profilo QSS: tempo stimato sul solo tratto cronometrato
+    const vq = tr.closed ? (M.vf0 || vf) : vf;
+    function segT(a, b) {
+      let t = 0;
+      for (let i = 1; i < n; i++) {
+        const s0 = tr.s[i - 1], s1 = tr.s[i];
+        if (s1 <= a || s0 >= b) continue;
+        const w = (Math.min(s1, b) - Math.max(s0, a)) / (s1 - s0);
+        t += w * (s1 - s0) / Math.max(0.5 * (Math.min(vb[i], vq[i]) + Math.min(vb[i - 1], vq[i - 1])), 0.3);
+      }
+      return t;
+    }
+    let tq;
+    if (tr.type === 'accel') tq = segT(tr.startLine || 0, tr.finish);
+    else if (tr.type === 'skidpad' && tr.gates) tq = 0.5 * (segT(tr.gates[1], tr.gates[2]) + segT(tr.gates[3], tr.gates[4]));
+    else tq = segT(-1, tr.s[n - 1] + ds);
     return { v: vb, vlim, tQSS: tq };
   }
 
@@ -1214,7 +1244,7 @@ var FSIM = (function () {
     const gateTimes = []; let nextGate = 0;
     let offEvents = 0, offNow = false, maxElat = 0;
     let minRh = 1e9, bottoming = 0;
-    let finished = false, finishTime = null;
+    let finished = false, finishTime = null, startTime = null;
     const totalLaps = opts.laps || tr.laps || 1;
     let driverChangeDone = !(tr.type === 'endurance' && P.driver_change && totalLaps > 2 && !opts.laps);
     const Tmax_regen = P.regen ? P.regen_t * M.t_peak : 0;
@@ -1657,8 +1687,8 @@ var FSIM = (function () {
       zs += dt * zsd; phi += dt * phid; th += dt * thd;
       // trasferimenti geometrici diretti (sulle masse non sospese)
       const FyF = Fyb[0] + Fyb[1], FyR = Fyb[2] + Fyb[3];
-      const gF = (FyF * P.rc_f + 2 * M.mu * ay * P.h_u) / M.tf;
-      const gR = (FyR * P.rc_r + 2 * M.mu * ay * P.h_u) / M.tr;
+      const gF = ((FyF - 2 * M.mu * ay) * P.rc_f + 2 * M.mu * ay * P.h_u) / M.tf;
+      const gR = ((FyR - 2 * M.mu * ay) * P.rc_r + 2 * M.mu * ay * P.h_u) / M.tr;
       const gL = (ms * ax * M.hs * anti + 4 * M.mu * ax * P.h_u) / M.L / 2;
       geo[0] = -gF - gL; geo[1] = gF - gL; geo[2] = -gR + gL; geo[3] = gR + gL;
       for (let i = 0; i < 4; i++) {
@@ -1702,6 +1732,7 @@ var FSIM = (function () {
       const rhf = P.rh_f + zs - M.a * th, rhr = P.rh_r + zs + M.b * th;
       const rmin = Math.min(rhf - Math.abs(phi) * M.tf / 2, rhr - Math.abs(phi) * M.tr / 2);
       if (rmin < minRh) minRh = rmin; if (rmin < 0) bottoming++;
+      if (tr.type === 'accel' && startTime === null && sPath >= (tr.startLine || 0)) { startTime = t; }
       if (tr.type === 'accel' && finishTime === null && sPath >= tr.finish) { finishTime = t; }
       if (tr.type === 'skidpad') { while (nextGate < tr.gates.length && sPath >= tr.gates[nextGate]) { gateTimes.push(t); nextGate++; } if (nextGate >= tr.gates.length && finishTime === null) finishTime = t; }
       if (!tr.closed && sPath >= tr.s[pathN - 1] - 2) finished = true;
@@ -1739,7 +1770,7 @@ var FSIM = (function () {
     };
     this.results = function () {
       const S = { event: tr.type, track: tr.name, lapTimes, gateTimes };
-      if (tr.type === 'accel') S.time = finishTime;
+      if (tr.type === 'accel') S.time = finishTime === null ? null : finishTime - (startTime || 0);
       else if (tr.type === 'skidpad') {
         const g = gateTimes;
         if (g.length >= 5) { S.right = g[2] - g[1]; S.left = g[4] - g[3]; S.time = 0.5 * (S.right + S.left); S.ayAvg = (2 * Math.PI * tr.R / S.time) ** 2 / tr.R / G; }
@@ -3063,6 +3094,11 @@ var G3D = (function () {
     S.params = Object.assign(F.defaults(), F.PRESETS[k].values, keep); S.preset = k;
     persist(); evQ.value = ev; computeInfo(); renderSteps(); renderForm(); renderSide();
   }
+  // Setup FE-02: configurazione dei test + endurance sulla pista di prova registrata con la GPS (4 giri, come il confronto con il giro reale)
+  function applyFE02() {
+    S.params = Object.assign(F.defaults(), F.PRESETS.fe02.values, { event: 'endurance', track_src: 'fe02', endu_dist: 1.4, driver_change: false });
+    S.preset = 'fe02'; persist(); evQ.value = 'endurance'; computeInfo(); renderSteps(); renderForm(); renderSide();
+  }
   /* ====================== MENU ====================== */
   $('menuBtn').addEventListener('click', e => { e.stopPropagation(); $('menu').classList.toggle('on'); });
   document.addEventListener('click', () => $('menu').classList.remove('on'));
@@ -3074,6 +3110,7 @@ var G3D = (function () {
     rd.onload = () => { try { const d = JSON.parse(rd.result); S.params = Object.assign(F.defaults(), d.params || {}); S.assets = d.assets || {}; persist(); evQ.value = S.params.event; INFO = null; computeInfo(); renderSteps(); renderForm(); renderSide(); } catch (err) { modal('File non valido', String(err)); } };
     rd.readAsText(f); e.target.value = '';
   });
+  $('mFE02').addEventListener('click', applyFE02);
   $('mReset').addEventListener('click', () => modal('Ripristinare i valori predefiniti?', '<p class="note">Tutti i parametri torneranno ai valori iniziali e i file caricati (.tir, curve, tracciato) verranno rimossi.</p>', [['Annulla'], ['Ripristina', () => { S.params = F.defaults(); S.assets = {}; persist(); evQ.value = S.params.event; computeInfo(); renderSteps(); renderForm(); renderSide(); }, 'pri']]));
   $('mAbout').addEventListener('click', () => {
     const d = h('div', { id: 'about', style: 'position:fixed;inset:0;background:#05070acc;z-index:60;display:grid;place-items:center' });

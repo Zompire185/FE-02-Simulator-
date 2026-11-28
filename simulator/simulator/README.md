@@ -5,7 +5,29 @@ This is the team's updated version (FE-02 presets from the TVSD document, Pirell
 default **FE-02 test configuration** updated from the November 2026 test data analysed in this repository (`../REPORT.md`).
 
 The file as received from the team is the first commit that touches it in this folder; every data change since is in git history.
-The earlier repo version (bias-aware braking limit, FS acceleration rollout, timed-section QSS reference) is also in history: **those fixes are not in the team's file.**
+The physics fixes from the earlier repo version have been ported into it (next section).
+
+## Physics fixes (ported from the earlier version)
+
+| # | What | Where |
+|---|---|---|
+| 1 | **Braking limit follows the brake bias.** Without ABS (`tc_on` off) the quasi-static braking limit is set by the axle that locks first: min((front grip − front regen)/bias, (rear grip − rear regen)/(1 − bias)) + regen. With ABS the ideal limit is kept. Before, the driver planned for both axles at the limit whatever the bias, so without ABS it braked later than the car could, locking the rears. | `computeGGV` |
+| 2 | **"Riferimento QSS" covers only the timed section**: start-to-finish line for acceleration, the average of the two timed laps for skidpad. It used to include the run-off to a stop. | `speedProfile` |
+| 3 | **Acceleration rollout.** The car is staged 0.30 m behind the start line (FS rules); timing starts when it crosses the line. | `buildTrack`, `Simulation` |
+| 4 | The unsprung masses' lateral force is counted once (sprung part at the roll centre), as in the quasi-static model. | `Simulation` |
+| 5 | The standing-start first lap uses the same driver margin as the other laps. | `speedProfile` |
+
+The team's own rear-wheel-drive option, tyre radius and mechanical drag already covered the other changes of the earlier version.
+
+Effect (before → after the port):
+
+| Preset | Acceleration | Skidpad | Autocross | Endurance flying lap |
+|---|---|---|---|---|
+| FE-02 tests (no ABS), GPS track | 8.41 → 7.85 s | 6.18 → 6.18 s | 35.11 → 34.66 s | 32.58 → 31.94 s |
+| FE-02 TVSD (ABS on), generated track | 4.54 → 4.24 s | 5.87 → 5.87 s | 46.20 → 46.18 s | – |
+| Generic, generated track | 3.83 → 3.60 s | 4.52 → 4.50 s | 34.22 → 34.12 s | – |
+
+The FE-02 lap gain comes from fix 1 alone (reverting it gives 32.62 s): with 58 % front bias and no ABS, the virtual driver now plans braking the car can actually achieve.
 
 ## What the test data changed
 
@@ -22,7 +44,11 @@ Each parameter carries a source badge: green *telemetria FE-02* = from the logs.
 | TC / ABS | on | **off** | Not in the test VCU (64 wheelspins > 30 % in one run) |
 | Ambient / cells / coolant at start | 25 / 30 / 30 °C | **12 / 20 / 20 °C** | November test days; cells 19–22 °C, motors 20–25 °C at session start |
 | Initial SOC | 100 % | **74 %** | Pack at rest 565 V = 3.92 V/cell before the 08/11 afternoon session → 74 % on the simulator's OCV curve |
-| Autocross/endurance track | generated FS layout | **FE-02 test track** | GoPro GPS GH010117, 08/11 run 20 lap 12 (358 m, 32.83 s); the driven line, no racing-line optimisation |
+| Autocross/endurance track | generated FS layout | **FE-02 test track (GPS)** | GoPro GPS GH010117, 08/11 run 20 lap 12 (358 m, 32.83 s); the driven line, no racing-line optimisation |
+
+**GPS test track.** It is built in and is the default for autocross and endurance (*Tracciato autocross/endurance* → *Pista di prova FE-02*).
+Menu **⋯ → 🏎️ Setup FE-02 · pista GPS** loads the test preset with a 4-lap endurance on it.
+Every GoPro clip of both test days follows this layout (median 1.3–2.4 m from this line). Lap 12 of run 20 is the fastest lap recorded; the best on 14/11 was 36.47 s (GH010119).
 
 Already in the team file and confirmed by the data: RWD (INV3/INV4 only), 10.9 Nm per motor, regen off, TV off, gear 14.5, rolling radius ≈ 231 mm
 (the model gives 230.7 mm; fitted 228–232 mm), 144 cells in series, 3P × 5 Ah (14–19 Ah estimated from charge drawn), mechanical drag 230 N + rolling (coast-down ≈ 300 N at 10–40 km/h).
@@ -47,11 +73,11 @@ Brake pressure is missing: the brake byte was stuck at 99 % on 08/11.
 
 | | Simulated | Measured |
 |---|---|---|
-| Flying lap (endurance, laps 3–4) | 32.58 s | 32.83 s (best lap, run 20) |
-| Standing-start lap (autocross) | 35.11 s | – |
+| Flying lap (endurance, laps 3–4) | 31.94 s | 32.83 s (best lap, run 20) |
+| Standing-start lap (autocross) | 34.66 s | – |
 | Top speed on the lap | ≈ 77 km/h | 73.7–75 km/h |
 
-Speed traces match closely along the whole lap (overlay above). Results with this preset: acceleration 8.41 s, skidpad 6.18 s.
+Speed traces match closely along the whole lap (overlay above). The simulated driver is 2.7 % faster, mostly in the corners: it drives at 94 % of the grip limit, the real driver didn't. Results with this preset: acceleration 7.85 s, skidpad 6.18 s.
 
 ## Still estimates
 
