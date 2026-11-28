@@ -1,0 +1,234 @@
+VERSION "FE-02 2026-11"
+
+NS_ :
+
+BS_:
+
+BU_: VCU BMS PDU INV1 INV2 INV3 INV4 DASH EM
+
+BO_ 643 AMK1_ActualValues1: 8 INV1
+  SG_ INV1_SystemReady : 8|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV1_Error : 9|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV1_Warn : 10|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV1_QuitDcOn : 11|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV1_DcOn : 12|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV1_QuitInverterOn : 13|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV1_InverterOn : 14|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV1_Derating : 15|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV1_ActualVelocity : 16|16@1- (1,0) [-32768|32767] "rpm" VCU
+  SG_ INV1_TorqueCurrent : 32|16@1- (0.006542969,0) [-214.4|214.4] "A" VCU
+  SG_ INV1_MagnetizingCurrent : 48|16@1- (0.006542969,0) [-214.4|214.4] "A" VCU
+
+BO_ 645 AMK1_ActualValues2: 8 INV1
+  SG_ INV1_TempMotor : 0|16@1- (0.1,0) [-100|300] "degC" VCU
+  SG_ INV1_TempInverter : 16|16@1- (0.1,0) [-100|300] "degC" VCU
+  SG_ INV1_ErrorInfo : 32|16@1+ (1,0) [0|65535] "" VCU
+  SG_ INV1_TempIGBT : 48|16@1- (0.1,0) [-100|300] "degC" VCU
+
+BO_ 388 AMK1_Setpoints: 8 VCU
+  SG_ INV1_SP_InverterOn : 8|1@1+ (1,0) [0|0] "" INV1
+  SG_ INV1_SP_DcOn : 9|1@1+ (1,0) [0|0] "" INV1
+  SG_ INV1_SP_Enable : 10|1@1+ (1,0) [0|0] "" INV1
+  SG_ INV1_SP_ErrorReset : 11|1@1+ (1,0) [0|0] "" INV1
+  SG_ INV1_SP_TargetVelocity : 16|16@1- (1,0) [-32768|32767] "rpm" INV1
+  SG_ INV1_SP_TorqueLimitPos : 32|16@1- (0.1,0) [-3276.8|3276.7] "%Mn" INV1
+  SG_ INV1_SP_TorqueLimitNeg : 48|16@1- (0.1,0) [-3276.8|3276.7] "%Mn" INV1
+
+BO_ 644 AMK2_ActualValues1: 8 INV2
+  SG_ INV2_SystemReady : 8|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV2_Error : 9|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV2_Warn : 10|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV2_QuitDcOn : 11|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV2_DcOn : 12|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV2_QuitInverterOn : 13|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV2_InverterOn : 14|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV2_Derating : 15|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV2_ActualVelocity : 16|16@1- (1,0) [-32768|32767] "rpm" VCU
+  SG_ INV2_TorqueCurrent : 32|16@1- (0.006542969,0) [-214.4|214.4] "A" VCU
+  SG_ INV2_MagnetizingCurrent : 48|16@1- (0.006542969,0) [-214.4|214.4] "A" VCU
+
+BO_ 646 AMK2_ActualValues2: 8 INV2
+  SG_ INV2_TempMotor : 0|16@1- (0.1,0) [-100|300] "degC" VCU
+  SG_ INV2_TempInverter : 16|16@1- (0.1,0) [-100|300] "degC" VCU
+  SG_ INV2_ErrorInfo : 32|16@1+ (1,0) [0|65535] "" VCU
+  SG_ INV2_TempIGBT : 48|16@1- (0.1,0) [-100|300] "degC" VCU
+
+BO_ 389 AMK2_Setpoints: 8 VCU
+  SG_ INV2_SP_InverterOn : 8|1@1+ (1,0) [0|0] "" INV2
+  SG_ INV2_SP_DcOn : 9|1@1+ (1,0) [0|0] "" INV2
+  SG_ INV2_SP_Enable : 10|1@1+ (1,0) [0|0] "" INV2
+  SG_ INV2_SP_ErrorReset : 11|1@1+ (1,0) [0|0] "" INV2
+  SG_ INV2_SP_TargetVelocity : 16|16@1- (1,0) [-32768|32767] "rpm" INV2
+  SG_ INV2_SP_TorqueLimitPos : 32|16@1- (0.1,0) [-3276.8|3276.7] "%Mn" INV2
+  SG_ INV2_SP_TorqueLimitNeg : 48|16@1- (0.1,0) [-3276.8|3276.7] "%Mn" INV2
+
+BO_ 647 AMK3_ActualValues1: 8 INV3
+  SG_ INV3_SystemReady : 8|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV3_Error : 9|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV3_Warn : 10|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV3_QuitDcOn : 11|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV3_DcOn : 12|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV3_QuitInverterOn : 13|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV3_InverterOn : 14|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV3_Derating : 15|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV3_ActualVelocity : 16|16@1- (1,0) [-32768|32767] "rpm" VCU
+  SG_ INV3_TorqueCurrent : 32|16@1- (0.006542969,0) [-214.4|214.4] "A" VCU
+  SG_ INV3_MagnetizingCurrent : 48|16@1- (0.006542969,0) [-214.4|214.4] "A" VCU
+
+BO_ 649 AMK3_ActualValues2: 8 INV3
+  SG_ INV3_TempMotor : 0|16@1- (0.1,0) [-100|300] "degC" VCU
+  SG_ INV3_TempInverter : 16|16@1- (0.1,0) [-100|300] "degC" VCU
+  SG_ INV3_ErrorInfo : 32|16@1+ (1,0) [0|65535] "" VCU
+  SG_ INV3_TempIGBT : 48|16@1- (0.1,0) [-100|300] "degC" VCU
+
+BO_ 392 AMK3_Setpoints: 8 VCU
+  SG_ INV3_SP_InverterOn : 8|1@1+ (1,0) [0|0] "" INV3
+  SG_ INV3_SP_DcOn : 9|1@1+ (1,0) [0|0] "" INV3
+  SG_ INV3_SP_Enable : 10|1@1+ (1,0) [0|0] "" INV3
+  SG_ INV3_SP_ErrorReset : 11|1@1+ (1,0) [0|0] "" INV3
+  SG_ INV3_SP_TargetVelocity : 16|16@1- (1,0) [-32768|32767] "rpm" INV3
+  SG_ INV3_SP_TorqueLimitPos : 32|16@1- (0.1,0) [-3276.8|3276.7] "%Mn" INV3
+  SG_ INV3_SP_TorqueLimitNeg : 48|16@1- (0.1,0) [-3276.8|3276.7] "%Mn" INV3
+
+BO_ 648 AMK4_ActualValues1: 8 INV4
+  SG_ INV4_SystemReady : 8|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV4_Error : 9|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV4_Warn : 10|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV4_QuitDcOn : 11|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV4_DcOn : 12|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV4_QuitInverterOn : 13|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV4_InverterOn : 14|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV4_Derating : 15|1@1+ (1,0) [0|0] "" VCU
+  SG_ INV4_ActualVelocity : 16|16@1- (1,0) [-32768|32767] "rpm" VCU
+  SG_ INV4_TorqueCurrent : 32|16@1- (0.006542969,0) [-214.4|214.4] "A" VCU
+  SG_ INV4_MagnetizingCurrent : 48|16@1- (0.006542969,0) [-214.4|214.4] "A" VCU
+
+BO_ 650 AMK4_ActualValues2: 8 INV4
+  SG_ INV4_TempMotor : 0|16@1- (0.1,0) [-100|300] "degC" VCU
+  SG_ INV4_TempInverter : 16|16@1- (0.1,0) [-100|300] "degC" VCU
+  SG_ INV4_ErrorInfo : 32|16@1+ (1,0) [0|65535] "" VCU
+  SG_ INV4_TempIGBT : 48|16@1- (0.1,0) [-100|300] "degC" VCU
+
+BO_ 393 AMK4_Setpoints: 8 VCU
+  SG_ INV4_SP_InverterOn : 8|1@1+ (1,0) [0|0] "" INV4
+  SG_ INV4_SP_DcOn : 9|1@1+ (1,0) [0|0] "" INV4
+  SG_ INV4_SP_Enable : 10|1@1+ (1,0) [0|0] "" INV4
+  SG_ INV4_SP_ErrorReset : 11|1@1+ (1,0) [0|0] "" INV4
+  SG_ INV4_SP_TargetVelocity : 16|16@1- (1,0) [-32768|32767] "rpm" INV4
+  SG_ INV4_SP_TorqueLimitPos : 32|16@1- (0.1,0) [-3276.8|3276.7] "%Mn" INV4
+  SG_ INV4_SP_TorqueLimitNeg : 48|16@1- (0.1,0) [-3276.8|3276.7] "%Mn" INV4
+
+BO_ 766 VCU_Display: 8 VCU
+  SG_ VCU_GPS_Speed : 0|8@1+ (1,0) [0|255] "m/s" DASH
+  SG_ VCU_MotorMap : 8|8@1+ (1,0) [0|99] "%" DASH
+  SG_ VCU_Regen : 16|8@1+ (1,0) [0|99] "%" DASH
+  SG_ VCU_Jolly : 24|8@1+ (1,0) [0|1] "" DASH
+  SG_ VCU_APPS : 32|8@1+ (1,0) [0|99] "%" DASH
+  SG_ VCU_Brake : 40|8@1+ (1,0) [0|99] "%" DASH
+  SG_ VCU_StatusLow : 48|8@1+ (1,0) [0|255] "" DASH
+  SG_ VCU_StatusHigh : 56|8@1+ (1,0) [0|255] "" DASH
+
+BO_ 1638 BMS_Fast: 8 BMS
+  SG_ BMS_OverVolt : 0|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_UnderVolt : 1|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_OverTemp : 2|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_UnderTemp : 3|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_IsoSpiErr : 4|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_SdcOpen : 5|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_TempWarn : 6|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_SdcSense : 7|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_PackVoltage : 8|8@1+ (1,350) [350|605] "V" VCU
+  SG_ BMS_Current : 23|16@0+ (0.05,-1638.4) [-1638.4|1638.35] "A" VCU
+  SG_ BMS_CellVoltageMax : 32|8@1+ (1,0) [0|255] "raw" VCU
+  SG_ BMS_CellVoltageMin : 40|8@1+ (1,0) [0|255] "raw" VCU
+  SG_ BMS_SOC : 48|8@1+ (0.5,0) [0|127.5] "%" VCU
+  SG_ BMS_TempMax : 56|8@1+ (0.25,6.25) [6.25|70] "degC" VCU
+
+BO_ 1655 BMS_Slow: 8 BMS
+  SG_ BMS_OverVolt : 0|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_UnderVolt : 1|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_OverTemp : 2|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_UnderTemp : 3|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_IsoSpiErr : 4|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_SdcOpen : 5|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_TempWarn : 6|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_SdcSense : 7|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_PackVoltage : 8|8@1+ (1,350) [350|605] "V" VCU
+  SG_ BMS_Current : 23|16@0- (0.05,0) [-1638.4|1638.35] "A" DASH
+  SG_ BMS_CellVoltageMax : 32|8@1+ (0.007422,2.4) [2.4|4.29] "V" VCU
+  SG_ BMS_CellVoltageMin : 40|8@1+ (0.007422,2.4) [2.4|4.29] "V" VCU
+  SG_ BMS_SOC : 48|8@1+ (0.5,0) [0|127.5] "%" VCU
+  SG_ BMS_TempMax : 56|8@1+ (0.25,6.25) [6.25|70] "degC" VCU
+
+BO_ 1056 BMS_Fault: 8 BMS
+  SG_ BMS_F_OverVolt : 0|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_F_UnderVolt : 1|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_F_OverTemp : 2|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_F_UnderTemp : 3|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_F_IsoSpiErr : 4|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_F_SdcOpen : 5|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_F_TempWarn : 6|1@1+ (1,0) [0|0] "" VCU
+  SG_ BMS_F_SdcSense : 7|1@1+ (1,0) [0|0] "" VCU
+
+BO_ 1911 PDU_Status: 8 PDU
+  SG_ PDU_TempWater1 : 0|8@1+ (0.5,0) [0|127.5] "degC" DASH
+  SG_ PDU_TempWater2 : 8|8@1+ (0.5,0) [0|127.5] "degC" DASH
+  SG_ PDU_Flow1 : 16|8@1+ (0.1,0) [0|25.5] "l/min" DASH
+  SG_ PDU_Flow2 : 24|8@1+ (0.1,0) [0|25.5] "l/min" DASH
+  SG_ PDU_VoltageLV : 32|8@1+ (0.1,10) [10|35.5] "V" DASH
+  SG_ PDU_PWM_Fans : 40|8@1+ (1,0) [0|255] "" DASH
+  SG_ PDU_PWM_Pumps : 48|8@1+ (1,0) [0|255] "" DASH
+  SG_ PDU_LV_OverVolt : 56|1@1+ (1,0) [0|1] "" DASH
+  SG_ PDU_LV_UnderVolt : 57|1@1+ (1,0) [0|1] "" DASH
+  SG_ PDU_CoolOverTemp : 58|1@1+ (1,0) [0|1] "" DASH
+  SG_ PDU_LowFlow : 59|1@1+ (1,0) [0|1] "" DASH
+  SG_ PDU_SensorFault : 60|1@1+ (1,0) [0|1] "" DASH
+  SG_ PDU_HVCableOverTemp : 61|1@1+ (1,0) [0|1] "" DASH
+
+BO_ 1072 EnergyMeter: 8 EM
+  SG_ EM_MsgCount : 0|8@1+ (1,0) [0|255] "" DASH
+  SG_ EM_Status : 8|8@1+ (1,0) [0|255] "" DASH
+  SG_ EM_Power : 16|16@1- (3,0) [-98304|98301] "W" DASH
+  SG_ EM_Voltage : 32|16@1- (0.04,0) [-1310.72|1310.68] "V" DASH
+  SG_ EM_Current : 48|16@1- (0.05,0) [-1638.4|1638.35] "A" DASH
+
+BO_ 1648 IMU_Accel_GPS: 8 VCU
+  SG_ IMU_AccelX : 0|16@1- (0.001,0) [-32.768|32.767] "g" Vector__XXX
+  SG_ IMU_AccelY : 16|16@1- (0.001,0) [-32.768|32.767] "g" Vector__XXX
+  SG_ IMU_AccelZ : 32|16@1- (0.001,0) [-32.768|32.767] "g" Vector__XXX
+  SG_ GPS_Speed : 48|16@1+ (0.01,0) [0|655.35] "m/s" Vector__XXX
+
+BO_ 1652 IMU_Euler_Steering: 8 VCU
+  SG_ IMU_Roll : 0|16@1- (0.01,0) [-327.68|327.67] "deg" Vector__XXX
+  SG_ IMU_Pitch : 16|16@1- (0.01,0) [-327.68|327.67] "deg" Vector__XXX
+  SG_ IMU_Yaw : 32|16@1- (0.01,0) [-327.68|327.67] "deg" Vector__XXX
+  SG_ Steering : 48|8@1+ (1,0) [0|100] "%" Vector__XXX
+
+BO_ 1656 IMU_Gyro: 8 VCU
+  SG_ IMU_GyroX : 0|16@1- (0.1,0) [-3276.8|3276.7] "deg/s" Vector__XXX
+  SG_ IMU_GyroY : 16|16@1- (0.1,0) [-3276.8|3276.7] "deg/s" Vector__XXX
+  SG_ IMU_GyroZ : 32|16@1- (0.1,0) [-3276.8|3276.7] "deg/s" Vector__XXX
+
+BO_ 2550588916 Charger_Control: 8 Vector__XXX
+  SG_ CHG_VoltageSet : 7|16@0+ (0.1,0) [0|6553.5] "V" BMS
+  SG_ CHG_CurrentSet : 23|16@0+ (0.1,0) [0|6553.5] "A" BMS
+  SG_ CHG_Stop : 32|1@1+ (1,0) [0|1] "" BMS
+
+CM_ BO_ 643 "AMK Actual Values 1. Currents scaled with 107.2 A / 16384 (AMK PDK) - verify in AIPEX.";
+CM_ BO_ 388 "AMK setpoints. Torque limits in 0.1 % of Mn (AMK); the VCU code assumes 0.01 Nm/LSB.";
+CM_ BO_ 644 "AMK Actual Values 1. Currents scaled with 107.2 A / 16384 (AMK PDK) - verify in AIPEX.";
+CM_ BO_ 389 "AMK setpoints. Torque limits in 0.1 % of Mn (AMK); the VCU code assumes 0.01 Nm/LSB.";
+CM_ BO_ 647 "AMK Actual Values 1. Currents scaled with 107.2 A / 16384 (AMK PDK) - verify in AIPEX.";
+CM_ BO_ 392 "AMK setpoints. Torque limits in 0.1 % of Mn (AMK); the VCU code assumes 0.01 Nm/LSB.";
+CM_ BO_ 648 "AMK Actual Values 1. Currents scaled with 107.2 A / 16384 (AMK PDK) - verify in AIPEX.";
+CM_ BO_ 393 "AMK setpoints. Torque limits in 0.1 % of Mn (AMK); the VCU code assumes 0.01 Nm/LSB.";
+CM_ BO_ 766 "VCU -> dashboard, 10 Hz. Byte0 is GPS speed in m/s (dashboard shows it as km/h). Brake byte is raw ADC*100 clamped -> always 99.";
+CM_ BO_ 1638 "BMS -> VCU, 10 Hz. Bytes 4/5 = (uint8)(V/0.007422 - 2.4) which WRAPS: V = (raw + 2.4 + 256*k)*0.007422, k=2 if raw<=64 else 1. Exposed raw here.";
+CM_ BO_ 1655 "BMS -> dashboard, 1 Hz. Same layout as 0x666 but current is plain int16 and cell voltages use the correct encoding.";
+CM_ BO_ 1056 "Defined in BMS firmware, never observed on the bus.";
+CM_ BO_ 1911 "PDU5 pdu5.ino (fixed, 15/11/2026): byte = round((value - offset)/resolution). Temp/flow byte 0 = sensor not valid (incl. T < 15 degC). Never seen on the real bus yet.";
+CM_ BO_ 1072 "Decoding from dashboard CANmessage.h - only seen in simulated telemetry.";
+CM_ BO_ 1648 "VCU SendCanLoggerData (branch DynamicTestsNOAPPS_IMU_log), 100 ms: accel in milli-g, GPS speed 0.01 m/s. Not transmitted on 08/11-14/11 (setMaxMB(2)).";
+CM_ BO_ 1652 "VCU SendCanLoggerData: Euler 0.01 deg; byte 6 steering = ADC/4096*100 %.";
+CM_ BO_ 1656 "VCU SendCanLoggerData: gyro 0.1 deg/s.";
+CM_ BO_ 2550588916 "Charge controller -> charger (TC/Elcon). Seen on CAN2 on 14/11/2026, always 0 V / 0 A / stop=1 (BMS stops balancing).";

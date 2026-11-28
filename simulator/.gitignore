@@ -1,0 +1,9 @@
+# Raw/extracted logs (fetched from the Raw-data / main branches by scripts/fetch_data.sh)
+data/
+# Decoded intermediate outputs (regenerate with scripts/analyze.py)
+out/
+__pycache__/
+*.pyc
+.venv/
+# Built telemetry page (regenerate with scripts/build_telemetry_page.py)
+site/

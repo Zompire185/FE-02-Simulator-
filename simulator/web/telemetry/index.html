@@ -1,0 +1,836 @@
+<title>Telemetria FE-02</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Template of the Telemetria FE-02 page. Built into site/ by scripts/build_telemetry_page.py; data comes from data/*.json. */
+/* Layout: strumento da box - selettore giornata e run, riepilogo compatto, pannelli impilati sullo stesso asse tempo */
+:root{
+  --bg:#f9f9f7; --surface:#fcfcfb; --ink:#0b0b0b; --ink-2:#52514e; --muted:#898781;
+  --grid:#e1e0d9; --axis:#c3c2b7; --ring:rgba(11,11,11,.10);
+  --s1:#2a78d6; --s2:#eb6834; --s3:#1baf7a; --s4:#eda100; --s5:#e87ba4; --s6:#008300;
+  --crit:#d03b3b; --warn:#fab219; --serious:#ec835a;
+  --sel:rgba(42,120,214,.10); --chip:#efeee9;
+  --font:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#0ca30c; --sel:rgba(57,135,229,.16); --chip:#262624; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d0d0d; --surface:#1a1a19; --ink:#f0efec; --ink-2:#c3c2b7; --muted:#898781;
+  --grid:#2c2c2a; --axis:#383835; --ring:rgba(255,255,255,.10);
+  --s1:#3987e5; --s2:#d95926; --s3:#199e70; --s4:#c98500; --s5:#d55181; --s6:#0ca30c; --sel:rgba(57,135,229,.16); --chip:#262624; color-scheme:dark}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--font)}
+.wrap{max-width:1280px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 24px}
+h1{font-size:20px;margin:0;font-weight:650;letter-spacing:-.01em;text-wrap:balance}
+.sub{color:var(--ink-2);font-size:13px}
+.runs{display:flex;flex-wrap:wrap;gap:6px}
+.runs button{font:inherit;font-size:13px;border:1px solid var(--ring);background:var(--surface);color:var(--ink);border-radius:8px;padding:6px 10px;cursor:pointer;display:grid;text-align:left;line-height:1.25}
+.runs button small{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
+.runs button[aria-pressed="true"]{border-color:var(--s1);box-shadow:inset 0 0 0 1px var(--s1);background:var(--sel)}
+.runs button:focus-visible,.toggles input:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:1px;background:var(--ring);border:1px solid var(--ring);border-radius:10px;overflow:hidden}
+.stat{background:var(--surface);padding:10px 12px;min-width:0}
+.stat .k{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.stat .v{font-size:18px;font-weight:600}
+.stat .v small{font-size:12px;color:var(--ink-2);font-weight:400;margin-left:2px}
+.stat.alert .v{color:var(--crit)}
+.stats.lv{grid-template-columns:max-content repeat(auto-fit,minmax(140px,1fr))}
+@media (max-width:520px){.stats.lv{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}}
+.stats.lv .tag{background:var(--surface);padding:10px 12px;display:flex;align-items:center;font-size:11px;font-weight:600;color:var(--ink-2);text-transform:uppercase;letter-spacing:.05em}
+.bar{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;font-size:12px;color:var(--ink-2)}
+.toggles{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.toggles label{display:inline-flex;gap:6px;align-items:center;cursor:pointer}
+.key{display:inline-block;width:14px;height:10px;border-radius:2px}
+.key.line{height:0;border-top:2px dashed var(--crit);width:16px}
+.daysel{display:grid;gap:4px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.daysel select{font:inherit;font-size:14px;text-transform:none;letter-spacing:0;color:var(--ink);background:var(--surface);border:1px solid var(--ring);border-radius:8px;padding:6px 10px}
+.daysel select:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.cursor-read{font-variant-numeric:tabular-nums;color:var(--ink)}
+.cmp{background:var(--surface);border:1px solid var(--ring);border-radius:10px;padding:12px;display:grid;gap:10px;min-width:0}
+.cmp-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
+.cmp-head h2{margin:0}
+.seg{display:inline-flex;border:1px solid var(--ring);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:13px;border:0;background:var(--surface);color:var(--ink-2);padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--sel);color:var(--ink);box-shadow:inset 0 -2px 0 var(--s1)}
+.pick{display:grid;gap:6px}
+.pick .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pick .grp>span{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;min-width:84px}
+.chip{font:inherit;font-size:12px;border:1px solid var(--ring);background:var(--surface);color:var(--ink);border-radius:999px;padding:4px 10px;cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.chip i{width:10px;height:10px;border-radius:50%;background:transparent;border:1px solid var(--axis)}
+.chip[aria-pressed="true"]{border-color:var(--ink-2);background:var(--chip)}
+.chip:disabled{opacity:.4;cursor:not-allowed}
+.chip:focus-visible,.seg button:focus-visible,.xy select:focus-visible{outline:2px solid var(--s1);outline-offset:2px}
+.xy{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end}
+.xy label{display:grid;gap:4px;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.xy select{font:inherit;font-size:13px;text-transform:none;letter-spacing:0;color:var(--ink);background:var(--surface);border:1px solid var(--ring);border-radius:8px;padding:6px 8px;max-width:100%}
+.xystat{font-size:12px;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.scatter{position:relative;min-width:0}
+.scatter canvas{display:block;width:100%;height:380px}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--ring);border-radius:6px;padding:4px 8px;font-size:12px;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+.panels{background:var(--surface);border:1px solid var(--ring);border-radius:10px;padding:8px 8px 4px;display:grid;gap:2px;min-width:0}
+.panel{min-width:0}
+.ph{display:flex;flex-wrap:wrap;gap:2px 14px;align-items:baseline;padding:6px 6px 0 6px;font-size:12px}
+.ph .t{font-weight:600;color:var(--ink)}
+.ph .t span{color:var(--muted);font-weight:400}
+.ph .s{display:inline-flex;gap:5px;align-items:center;color:var(--ink-2);font-variant-numeric:tabular-nums}
+.ph .s i{width:10px;height:3px;border-radius:2px;display:inline-block}
+.ph .s b{color:var(--ink);font-weight:600;min-width:3.5em;display:inline-block}
+.hint{font-size:12px;color:var(--muted)}
+.tablewrap{overflow-x:auto;border:1px solid var(--ring);border-radius:10px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--grid)}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th{font-weight:600;color:var(--ink-2);font-size:12px}
+tr:last-child td{border-bottom:0}
+tr.cur td{background:var(--sel)}
+h2{font-size:14px;margin:8px 0 0;font-weight:650}
+.note{font-size:12px;color:var(--ink-2);max-width:75ch}
+.maprow{display:grid;grid-template-columns:minmax(0,1fr) 180px;gap:12px;align-items:start}
+#mapc{display:block;width:100%;height:360px}
+.mapleg{display:grid;gap:6px;font-size:12px;color:var(--ink-2)}
+.ramp{height:10px;border-radius:5px}
+.rampl{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+@media (max-width:640px){.maprow{grid-template-columns:1fr}#mapc{height:280px}}
+.nodata{padding:10px 12px}
+.ask-log{display:grid;gap:8px;max-height:420px;overflow:auto;margin:8px 0}
+.ask-log:empty{display:none}
+.msg{padding:8px 10px;border-radius:8px;font-size:13px;line-height:1.5;max-width:90%;overflow-wrap:anywhere}
+.msg.user{justify-self:end;background:var(--sel);color:var(--ink)}
+.msg.assistant{justify-self:start;background:var(--surface);border:1px solid var(--ring);color:var(--ink)}
+.msg.note{justify-self:start;font-size:12px;color:var(--ink-2)}
+.msg code{font-size:12px}
+.ask-form{display:flex;gap:8px;align-items:end}
+.ask-form textarea{flex:1;min-width:0;font:inherit;font-size:13px;color:var(--ink);background:var(--surface);border:1px solid var(--ring);border-radius:8px;padding:8px;resize:vertical}
+.ask-btns{display:flex;flex-direction:column;gap:6px}
+#ask .cmp-head .chip{font-size:12px}
+[hidden]{display:none!important}
+#ask-sugg{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+#laptbl tbody tr{cursor:pointer}
+#laptbl tbody tr:hover td{background:var(--sel)}
+#laptbl td:first-child{width:22px}
+#laptbl .sw{display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid var(--axis);vertical-align:-2px}
+#laptbl tr[aria-selected="true"] .sw{border:0}
+#laptbl .best{color:var(--ink-2)}
+.nodata ul{margin:6px 0 8px 18px;padding:0;font-size:13px;color:var(--ink-2)}
+.nodata li span{color:var(--muted)}
+.nodata code{font-size:11px}
+/* uPlot core (inlined from uplot 1.6.31) */
+.uplot,.uplot *,.uplot *::before,.uplot *::after{box-sizing:border-box}.uplot{font-family:var(--font);line-height:1.5;width:min-content}.u-wrap{position:relative;user-select:none}.u-over,.u-under{position:absolute}.u-under{overflow:hidden}.uplot canvas{display:block;position:relative;width:100%;height:100%}.u-axis{position:absolute}.u-select{background:var(--sel);position:absolute;pointer-events:none}.u-cursor-x,.u-cursor-y{position:absolute;left:0;top:0;pointer-events:none;will-change:transform}.u-hz .u-cursor-x,.u-vt .u-cursor-y{height:100%;border-right:1px solid var(--muted)}.u-hz .u-cursor-y,.u-vt .u-cursor-x{width:100%;border-bottom:1px dashed var(--muted)}.u-cursor-pt{position:absolute;top:0;left:0;border-radius:50%;border:0 solid;pointer-events:none;will-change:transform;background-clip:padding-box!important}.u-axis.u-off,.u-select.u-off,.u-cursor-x.u-off,.u-cursor-y.u-off,.u-cursor-pt.u-off{display:none}
+@media (max-width:520px){.stat .v{font-size:16px}}
+</style>
+<div class="wrap">
+  <header>
+    <div>
+      <h1 id="title">Telemetria FE-02</h1>
+      <div class="sub" id="subtitle">Caricamento dati…</div>
+    </div>
+    <label class="daysel" for="day">Giornata di test
+      <select id="day"></select>
+    </label>
+  </header>
+
+  <nav class="runs" id="runs" aria-label="Seleziona il run"></nav>
+
+  <section class="stats" id="stats" aria-label="Riepilogo del run"></section>
+  <section class="stats lv" id="stats-wt" aria-label="Coppia alla ruota nel run" hidden></section>
+  <section class="stats lv" id="stats-lv" aria-label="Batteria LV nel run" hidden></section>
+
+  <section class="cmp ask" id="ask" aria-label="Chiedi a Claude" hidden>
+    <div class="cmp-head">
+      <h2>Chiedi a Claude</h2>
+      <button type="button" class="chip" id="ask-new">Nuova conversazione</button>
+    </div>
+    <div class="hint">Domande sulla telemetria: Claude legge i dati della pagina (tutti i run e i giorni), risponde con numeri e orari e può portare i grafici sul punto di cui parla. Usa il tuo account Claude; alla prima domanda ti chiede il consenso.</div>
+    <div class="pick" id="ask-sugg">
+      <button type="button" class="chip">Riassumi questo run</button>
+      <button type="button" class="chip">Quando sono avvenuti i bloccaggi e a che velocità?</button>
+      <button type="button" class="chip">Confronta il giro migliore con l'ultimo</button>
+      <button type="button" class="chip">Qual è stata la temperatura massima dei motori e quando?</button>
+    </div>
+    <div class="ask-log" id="ask-log" aria-live="polite"></div>
+    <form id="ask-form" class="ask-form">
+      <textarea id="ask-q" rows="2" placeholder="Es.: perché la ruota posteriore sinistra blocca più spesso?" aria-label="Domanda"></textarea>
+      <div class="ask-btns"><button type="submit" id="ask-send" class="chip">Chiedi</button><button type="button" id="ask-stop" class="chip" hidden>Stop</button></div>
+    </form>
+    <div class="hint" id="ask-status"></div>
+  </section>
+
+  <section class="cmp" id="cmp" aria-label="Confronto segnali">
+    <div class="cmp-head">
+      <h2>Confronto segnali</h2>
+      <div class="seg" role="group" aria-label="Tipo di confronto">
+        <button type="button" id="m-time" aria-pressed="true">Nel tempo</button>
+        <button type="button" id="m-xy" aria-pressed="false">X‑Y</button>
+      </div>
+    </div>
+    <div id="cmp-time">
+      <div class="hint" style="margin-bottom:6px">Scegli fino a 4 segnali: quelli con la stessa unità condividono un grafico, unità diverse vanno in grafici separati sullo stesso asse del tempo.</div>
+      <div class="pick" id="pick"></div>
+    </div>
+    <div id="cmp-xy" hidden>
+      <div class="xy">
+        <label for="sx">Asse X <select id="sx"></select></label>
+        <label for="sy">Asse Y <select id="sy"></select></label>
+        <span class="xystat" id="xystat"></span>
+      </div>
+    </div>
+    <div id="cmp-plot"></div>
+  </section>
+
+  <section class="cmp" id="map" aria-label="Tracciato GPS" hidden>
+    <div class="cmp-head">
+      <h2>Tracciato GPS (GoPro)</h2>
+      <span class="xystat" id="mapstat"></span>
+    </div>
+    <div class="maprow">
+      <canvas id="mapc" aria-label="Tracciato colorato per velocità"></canvas>
+      <div class="mapleg"><div class="ramp" id="ramp"></div><div class="rampl"><span id="vlo">0</span><span>km/h</span><span id="vhi">–</span></div>
+        <div class="hint"><span class="key" style="background:var(--warn)"></span> bloccaggio ruota post. · ● posizione al cursore dei grafici</div></div>
+    </div>
+  </section>
+
+  <section class="cmp" id="laps" aria-label="Confronto giri" hidden>
+    <div class="cmp-head">
+      <h2>Confronto giri</h2>
+      <div class="xy">
+        <label for="lsig">Segnale <select id="lsig"></select></label>
+        <label for="lx">Asse X <select id="lx"><option value="d">Distanza nel giro (m)</option><option value="t">Tempo nel giro (s)</option></select></label>
+      </div>
+    </div>
+    <div class="hint" style="margin:4px 0 6px">Giro = tra due passaggi verso nord sulla linea del rettilineo principale (dalla GPS GoPro). Seleziona fino a 6 giri nella tabella; il migliore è segnato con ★. "Δ tempo" confronta ogni giro con il primo selezionato, alla stessa distanza (ogni giro è riscalato sulla lunghezza del giro di riferimento).</div>
+    <div class="tablewrap"><table id="laptbl"><thead><tr><th></th><th>Giro</th><th>Tempo</th><th>Δ migliore</th><th>V max</th><th>Blocc. SX</th><th>Blocc. DX</th><th>Pattin.</th><th>Al cursore</th></tr></thead><tbody></tbody></table></div>
+    <div id="lap-plot" style="margin-top:8px"></div>
+  </section>
+
+  <div class="bar">
+    <div class="toggles">
+      <label><input type="checkbox" id="tg-lock" checked> <span class="key" style="background:var(--warn)"></span> Bloccaggio ruota post.</label>
+      <label><input type="checkbox" id="tg-spin" checked> <span class="key" style="background:var(--serious)"></span> Pattinamento post.</label>
+      <span><span class="key line"></span> Fault inverter</span>
+    </div>
+    <div class="cursor-read" id="cursor-read">Passa sul grafico per leggere i valori · trascina per zoomare · doppio clic per tornare all'intero run</div>
+  </div>
+
+  <section class="panels" id="panels" aria-label="Grafici telemetrici"></section>
+
+  <h2 id="tbl-title">Riepilogo dei run</h2>
+  <div class="tablewrap">
+    <table id="tbl">
+      <thead><tr><th>Run</th><th>Orario</th><th>Durata (s)</th><th>Distanza (m)</th><th>V max (km/h)</th><th>I picco (A)</th><th>P picco (kW)</th><th>SOC (%)</th><th>Cella min (V)</th><th>T motore max (°C)</th><th>T IGBT max (°C)</th><th>T cella max (°C)</th><th>Blocc. post.</th><th>Pattin.</th><th>Fault</th><th>Coppia ruota max SX / DX (Nm)</th><th>Coppia media in trazione (Nm)</th><th>LV (V)</th><th>LV cella min (V)</th><th>LV usata (Ah)</th><th>LV T max (°C)</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <p class="note">Velocità veicolo = media delle ruote anteriori non trainate (affidabile tranne a ruote anteriori bloccate). Corrente pacco dal BMS (0x666), con offset di circa +1,3 A a vuoto; SOC stimato dal BMS da tensione cella, scende sotto carico. Temperature motore sotto 0 °C (accensione inverter) escluse. Limite coppia in % di Mn (1000 = 100 % ≈ 9,8 Nm per motore). Bloccaggio: ruota sotto il 15 % della più veloce per almeno 50 ms; pattinamento: ruota posteriore oltre il 30 % sopra l'anteriore. Coppia alla ruota = coppia motore × rapporto 14,5. La coppia motore viene dalla corrente di coppia AMK (Iq 6260 conteggi = 100 % del limite = 10,9 Nm), con la scala tarata su massa (300,9 + 79,4 kg), accelerazione misurata e resistenza all'avanzamento misurata in rilascio (≈ 300 N a 10-40 km/h). Incertezza circa ±7 %. Le ruote anteriori non sono trainate (0 Nm). Termocoppie sulla carcassa dei riduttori: logger PicoLog TC-08 (tipo K, 1 campione/s) con orologio del portatile, non sincronizzato con i log CAN; sull'08/11 il riscaldamento segue la potenza CAN di circa 6 s. Canale 7 = temperatura della linea freno posteriore destra (collegato dal 14/11/2026): sale con circa 30 s di ritardo rispetto alle frenate e continua a salire per qualche minuto dopo il run, per il calore che arriva da pinza e disco. Le termocoppie della scatola servizi oscillano molto anche a vettura ferma: da verificare. Pannelli IMU visibili solo quando la VCU invia 0x670/0x674/0x678. Freno (0x2FE byte 5) disponibile dal 14/11/2026; a pedale rilasciato legge circa 9 %. Batteria LV 8S12P Samsung 40T (48 Ah) dal log seriale del BMS LV, dal 14/11/2026: 'LV usata' = carica prelevata nel run (coulomb counting) e quota dei 48 Ah; corrente con risoluzione 0,156 A (a vuoto legge 0,78 A), SOC lineare sulla tensione media di cella (3,0-4,2 V), sensori di temperatura 25-32 esclusi. I numeri dei run coincidono con la scheda test compilata della stessa giornata.</p>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/uplot@1.6.31/dist/uPlot.iife.min.js"></script>
+<script>
+(function(){
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt = (v,d) => v==null||isNaN(v) ? '–' : Number(v).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});
+const clock = (t0,s) => new Date((t0+s)*1000).toLocaleTimeString('it-IT',{timeZone:'Europe/Rome',hour12:false});
+const itDate = iso => { const [y,m,d]=iso.split('-'); return `${d}/${m}/${y}`; };
+
+// one unit per panel (no dual axes)
+const PANELS = [
+  {id:'v',  title:'Velocità', unit:'km/h', h:150, s:[['v','Veicolo (ruote ant.)',1,1],['w3','Ruota post. SX (INV3)',2,1],['w4','Ruota post. DX (INV4)',3,1]], bands:true},
+  {id:'pd', title:'Pedali e coppia', unit:'%', h:120, s:[['apps','APPS',1,0],['brk','Freno',3,0],['tq','Limite coppia (% Mn)',2,1]], range:[0,105]},
+  {id:'wt', title:'Coppia alla ruota (posteriori)', unit:'Nm', h:130, s:[['wt3','Post. SX (INV3)',1,0],['wt4','Post. DX (INV4)',2,0],['wtCmd','Richiesta',3,0]]},
+  {id:'iq', title:'Corrente di coppia Iq', unit:'A', h:120, s:[['iq3','INV3',1,1],['iq4','INV4',2,1]]},
+  {id:'p',  title:'Batteria HV · potenza', unit:'kW', h:120, s:[['p','Potenza',1,1]]},
+  {id:'i',  title:'Batteria HV · corrente', unit:'A', h:110, s:[['i','Corrente',1,1]]},
+  {id:'u',  title:'Batteria HV · tensione pacco', unit:'V', h:110, s:[['u','Tensione',1,0]]},
+  {id:'c',  title:'Batteria HV · tensione cella', unit:'V', h:120, s:[['cmin','Min',1,3],['cmax','Max',2,3]]},
+  {id:'lvv', title:'Batteria LV · tensione pacco', unit:'V', h:100, s:[['lvV','Tensione',1,2]]},
+  {id:'lvc', title:'Batteria LV · celle', unit:'V', h:110, s:[['lvCmin','Cella min',1,3],['lvCmax','Cella max',2,3]]},
+  {id:'lvi', title:'Batteria LV · corrente', unit:'A', h:100, s:[['lvI','Corrente',1,2]]},
+  {id:'lvt', title:'Batteria LV · temperatura max', unit:'°C', h:90, s:[['lvT','Temperatura',1,1]]},
+  {id:'tm', title:'Temperatura motori', unit:'°C', h:120, s:[['tm3','Motore INV3',1,1],['tm4','Motore INV4',2,1],['tmf','Anteriori (max)',3,1]]},
+  {id:'te', title:'Temperatura inverter e pacco', unit:'°C', h:120, s:[['ti3','IGBT INV3',1,1],['ti4','IGBT INV4',2,1],['tc','Cella max',3,2]]},
+  {id:'ax', title:'Accelerazione longitudinale', unit:'g', h:110, s:[['ax','a_x',1,2]]},
+  {id:'ia', title:'Accelerazioni IMU', unit:'g', h:120, s:[['iax','x',1,2],['iay','y',2,2],['iaz','z',3,2]]},
+  {id:'ig', title:'Velocità angolare IMU', unit:'°/s', h:120, s:[['igx','x',1,1],['igy','y',2,1],['igz','z',3,1]]},
+  {id:'ie', title:'Assetto IMU (roll, pitch, yaw)', unit:'°', h:120, s:[['iroll','Roll',1,1],['ipitch','Pitch',2,1],['iyaw','Yaw',3,1]]},
+  {id:'ist', title:'Sterzo (% corsa sensore)', unit:'%', h:110, s:[['steer','Sterzo',1,1]]},
+  {id:'igp', title:'Velocità GPS (GoPro / VCU)', unit:'km/h', h:110, s:[['gps','GPS',1,1]]},
+  {id:'tc', title:'Temperatura carcassa riduttori (PicoLog)', unit:'°C', h:120, s:[['tcAS','Ant. SX',1,1],['tcAD','Ant. DX',2,1],['tcPS','Post. SX',3,1],['tcPD','Post. DX',4,1]]},
+  {id:'tbrk', title:'Temperatura linea freno posteriore destra (PicoLog)', unit:'°C', h:100, s:[['tcBrk','Linea freno post. DX',1,1]]},
+  {id:'tb', title:'Termocoppie PicoLog · scatola servizi', unit:'°C', h:110, s:[['tbS','Lato SX',1,1],['tbD','Lato DX',2,1]]},
+];
+
+const daySel=document.getElementById('day'), nav=document.getElementById('runs'), tb=document.querySelector('#tbl tbody');
+let DAYS=[], DAY=null, RUNS=[], cur=0, plots=[], cmpPlots=[], syncing=false;
+const allPlots = () => plots.concat(cmpPlots);
+
+// signals available for comparison: [key, label, unit, decimals, group]
+const SIG = [
+  ['v','Velocità veicolo','km/h',1,'Veicolo'],['w3','Ruota post. SX (INV3)','km/h',1,'Veicolo'],['w4','Ruota post. DX (INV4)','km/h',1,'Veicolo'],['ax','Accelerazione long.','g',2,'Veicolo'],
+  ['apps','APPS','%',0,'Pilota'],['brk','Freno','%',0,'Pilota'],['tq','Limite coppia','% Mn',1,'Pilota'],
+  ['wt3','Coppia post. SX (INV3)','Nm',0,'Coppia'],['wt4','Coppia post. DX (INV4)','Nm',0,'Coppia'],['wtCmd','Coppia ruota richiesta','Nm',0,'Coppia'],
+  ['iq3','Iq INV3','A',1,'Inverter'],['iq4','Iq INV4','A',1,'Inverter'],['ti3','T IGBT INV3','°C',1,'Inverter'],['ti4','T IGBT INV4','°C',1,'Inverter'],['tv3','T inverter INV3','°C',1,'Inverter'],['tv4','T inverter INV4','°C',1,'Inverter'],
+  ['tm3','T motore INV3','°C',1,'Motori'],['tm4','T motore INV4','°C',1,'Motori'],['tmf','T motori ant. (max)','°C',1,'Motori'],
+  ['p','Potenza HV','kW',1,'Batteria'],['i','Corrente HV','A',1,'Batteria'],['u','Tensione HV','V',0,'Batteria'],['cmin','Cella min','V',3,'Batteria'],['cmax','Cella max','V',3,'Batteria'],['tc','T cella max','°C',2,'Batteria'],
+  ['lvV','Tensione LV','V',2,'Batteria LV'],['lvCmin','Cella LV min','V',3,'Batteria LV'],['lvCmax','Cella LV max','V',3,'Batteria LV'],['lvI','Corrente LV','A',2,'Batteria LV'],['lvT','T LV max','°C',1,'Batteria LV'],['lvSoc','SOC LV (lineare)','%',1,'Batteria LV'],['lvAh','Carica LV usata','Ah',2,'Batteria LV'],
+  ['tcBrk','T linea freno post. DX','°C',1,'Freni'],
+  ['tcAS','Riduttore ant. SX','°C',1,'Riduttori'],['tcAD','Riduttore ant. DX','°C',1,'Riduttori'],['tcPS','Riduttore post. SX','°C',1,'Riduttori'],['tcPD','Riduttore post. DX','°C',1,'Riduttori'],
+  ['iax','IMU acc. x','g',2,'IMU'],['iay','IMU acc. y','g',2,'IMU'],['iaz','IMU acc. z','g',2,'IMU'],['igx','IMU gyro x','°/s',1,'IMU'],['igy','IMU gyro y','°/s',1,'IMU'],['igz','IMU gyro z','°/s',1,'IMU'],['iroll','Roll','°',1,'IMU'],['ipitch','Pitch','°',1,'IMU'],['iyaw','Yaw','°',1,'IMU'],['steer','Sterzo','%',0,'IMU'],['gps','Velocità GPS','km/h',1,'IMU'],
+];
+const SIGM = Object.fromEntries(SIG.map(x=>[x[0],x]));
+const MAXSEL = 4;
+let cmpMode='time', cmpSel=['tv3','p'], cmpColor={}, xyX='p', xyY='ti3';
+try { const c=JSON.parse(localStorage.getItem('fe02-cmp')||'null'); if (c){ cmpMode=c.m||cmpMode; cmpSel=c.s||cmpSel; xyX=c.x||xyX; xyY=c.y||xyY; } } catch(e) {}
+const saveCmp = () => { try{ localStorage.setItem('fe02-cmp', JSON.stringify({m:cmpMode,s:cmpSel,x:xyX,y:xyY})); }catch(e){} };
+const has = (r,k) => Array.isArray(r.d[k]) && r.d[k].some(v=>v!=null);
+const cache={};
+const store = (k,v) => { try{ v===undefined ? null : localStorage.setItem(k,v); return localStorage.getItem(k);}catch(e){return null} };
+
+function setStatus(msg){ document.getElementById('subtitle').textContent=msg; }
+
+async function loadJSON(path){
+  const r=await fetch(path,{cache:'no-cache'}); if(!r.ok) throw new Error(`${path}: HTTP ${r.status}`); return r.json();
+}
+
+async function selectDay(date){
+  const info=DAYS.find(d=>d.date===date) || DAYS[DAYS.length-1];
+  daySel.value=info.date;
+  if (location.hash.slice(1)!==info.date) history.replaceState(null,'','#'+info.date);
+  setStatus(`Caricamento ${itDate(info.date)}…`);
+  try { DAY = cache[info.date] || (cache[info.date] = await loadJSON(info.file)); }
+  catch(e){ setStatus(`Impossibile caricare i dati del ${itDate(info.date)} (${e.message}). Ricarica la pagina.`); return; }
+  RUNS=DAY.runs;
+  const saved=parseInt(store('fe02-run-'+info.date));
+  cur = RUNS.findIndex(r=>r.run===saved); if (cur<0) cur=RUNS.length-1;
+  document.getElementById('title').textContent=`Telemetria FE-02 · prove del ${itDate(info.date)}`;
+  setStatus(`${RUNS.length} run in movimento, decodificati dai log CAN · trazione posteriore (INV3/INV4) · rapporto ${fmt(DAY.gear_ratio,1)}, raggio ${fmt(DAY.r_roll_m,3)} m`);
+  document.getElementById('tbl-title').textContent=`Riepilogo dei run del ${itDate(info.date)}`;
+  buildNav(); buildTable(); render();
+}
+
+function buildNav(){
+  nav.innerHTML='';
+  RUNS.forEach((r,k)=>{
+    const b=document.createElement('button'); b.type='button';
+    b.innerHTML=`Run ${r.run}<small>${r.start.slice(0,5)} · ${fmt(r.dist/1000,1)} km</small>`;
+    b.addEventListener('click',()=>{ cur=k; store('fe02-run-'+DAY.date, r.run); render(); });
+    nav.appendChild(b);
+  });
+}
+
+function buildTable(){
+  tb.innerHTML='';
+  RUNS.forEach(r=>{
+    const tr=document.createElement('tr');
+    const f=r.faults.length? r.faults.map((x,k)=>clock(r.t0,x)+(r.fault_codes[k]&&r.fault_codes[k].length?` (${r.fault_codes[k].join('/')})`:'')).join(', ') : '–';
+    tr.innerHTML=`<td>Run ${r.run}</td><td>${r.start}–${r.end}</td><td>${fmt(r.dur,0)}</td><td>${r.dist}</td><td>${fmt(r.vmax,1)}</td><td>${fmt(r.ipk,1)}</td><td>${fmt(r.ppk,1)}</td><td>${fmt(r.soc0,1)} → ${fmt(r.soc1,1)}</td><td>${fmt(r.cmin,2)}</td><td>${fmt(r.tmot,1)}</td><td>${fmt(r.tigbt,1)}</td><td>${fmt(r.tcell,2)}</td><td>${r.nlock}</td><td>${r.nspin}</td><td>${f}</td><td>${r.wt?`${fmt(r.wt.peak3,0)} / ${fmt(r.wt.peak4,0)}`:'–'}</td><td>${r.wt?fmt(r.wt.mean,0):'–'}</td>${r.lv?`<td>${fmt(r.lv.v0,2)} → ${fmt(r.lv.v1,2)}</td><td>${fmt(r.lv.cmin,3)}</td><td>${fmt(r.lv.ah,2)} (${fmt(r.lv.pct,1)} %)</td><td>${fmt(r.lv.tmax,1)}</td>`:'<td>–</td><td>–</td><td>–</td><td>–</td>'}`;
+    tb.appendChild(tr);
+  });
+}
+
+function stats(r){
+  const items=[
+    ['Orario', `${r.start.slice(0,5)}–${r.end.slice(0,5)}`, ''],
+    ['Distanza', fmt(r.dist/1000,2), 'km'],
+    ['Velocità max', fmt(r.vmax,1), 'km/h'],
+    ['Potenza picco', fmt(r.ppk,1), 'kW'],
+    ['Corrente picco', fmt(r.ipk,0), 'A'],
+    ['Cella min', fmt(r.cmin,2), 'V', r.cmin<3.3],
+    ['Motore max', fmt(r.tmot,1), '°C', r.tmot>80],
+    ['SOC', `${fmt(r.soc0,0)}→${fmt(r.soc1,0)}`, '%'],
+    ['Blocc. post.', r.nlock, '', r.nlock>10],
+    ['Fault inverter', r.faults.length? r.faults.map(f=>clock(r.t0,f)).join(' '):'nessuno', '', r.faults.length>0],
+  ];
+  const wtBox=document.getElementById('stats-wt');
+  wtBox.hidden=!r.wt;
+  if (r.wt){
+    const wt=[
+      ['Post. SX (INV3) max', fmt(r.wt.peak3,0), 'Nm'],
+      ['Post. DX (INV4) max', fmt(r.wt.peak4,0), 'Nm'],
+      ['Asse posteriore max', fmt(r.wt.axle,0), 'Nm'],
+      ['Media in trazione', fmt(r.wt.mean,0), 'Nm per ruota'],
+      ['Richiesta max', fmt(r.wt.cmd,0), 'Nm per ruota'],
+    ];
+    wtBox.innerHTML = '<div class="tag">Coppia alla ruota</div>' + wt.map(([k,v,u])=>`<div class="stat"><div class="k">${k}</div><div class="v">${v}<small>${u}</small></div></div>`).join('');
+  }
+  const lvBox=document.getElementById('stats-lv');
+  lvBox.hidden=!r.lv;
+  if (r.lv){
+    const lv=[
+      ['Tensione pacco', `${fmt(r.lv.v0,2)}→${fmt(r.lv.v1,2)}`, 'V'],
+      ['Cella min', fmt(r.lv.cmin,2), 'V', r.lv.cmin<3.3],
+      ['Carica usata', `${fmt(r.lv.ah,2)}<small>Ah · ${fmt(r.lv.pct,1)} % di ${fmt(DAY.lv_capacity_ah,0)} Ah</small>`, ''],
+      ['Corrente media / max', `${fmt(r.lv.imean,1)} / ${fmt(r.lv.imax,1)}`, 'A'],
+      ['Temperatura max', fmt(r.lv.tmax,1), '°C', r.lv.tmax>45],
+    ];
+    lvBox.innerHTML = '<div class="tag">Batteria LV</div>' + lv.map(([k,v,u,a])=>`<div class="stat${a?' alert':''}"><div class="k">${k}</div><div class="v">${v}${u?`<small>${u}</small>`:''}</div></div>`).join('');
+  }
+  document.getElementById('stats').innerHTML = items.map(([k,v,u,a])=>`<div class="stat${a?' alert':''}"><div class="k">${k}</div><div class="v">${v}${u?`<small>${u}</small>`:''}</div></div>`).join('');
+  [...tb.rows].forEach((tr,k)=>tr.classList.toggle('cur',k===cur));
+  [...nav.children].forEach((b,k)=>b.setAttribute('aria-pressed',k===cur));
+}
+
+function eventsPlugin(r, p){
+  return {hooks:{draw:[u=>{
+    const ctx=u.ctx, {top,height}=u.bbox, x=s=>u.valToPos(s,'x',true);
+    ctx.save();
+    if (p.bands){
+      const show=[[document.getElementById('tg-lock').checked,r.lock,css('--warn')],[document.getElementById('tg-spin').checked,r.spin,css('--serious')]];
+      for (const [on,list,col] of show){ if(!on) continue;
+        ctx.fillStyle=col; ctx.globalAlpha=.28;
+        for (const [t,d] of list){ const a=x(t), b=Math.max(x(t+d),a+2); ctx.fillRect(a,top,b-a,height); }
+      }
+      ctx.globalAlpha=1;
+    }
+    ctx.strokeStyle=css('--crit'); ctx.lineWidth=2*devicePixelRatio; ctx.setLineDash([5*devicePixelRatio,4*devicePixelRatio]);
+    for (const f of r.faults){ const a=x(f); ctx.beginPath(); ctx.moveTo(a,top); ctx.lineTo(a,top+height); ctx.stroke(); }
+    ctx.restore();
+  }]}};
+}
+
+// ---------------------------------------------------------------- comparison
+function colorFor(k){
+  if (!cmpColor[k]){ const used=new Set(cmpSel.map(x=>cmpColor[x]).filter(Boolean)); for (let c=1;c<=4;c++) if(!used.has(c)){ cmpColor[k]=c; break; } }
+  return cmpColor[k];
+}
+function buildPicker(r){
+  const host=document.getElementById('pick'); host.innerHTML='';
+  const groups=[...new Set(SIG.map(x=>x[4]))];
+  for (const g of groups){
+    const items=SIG.filter(x=>x[4]===g && has(r,x[0])); if(!items.length) continue;
+    const row=document.createElement('div'); row.className='grp'; row.innerHTML=`<span>${g}</span>`;
+    for (const [k,label,unit] of items){
+      const b=document.createElement('button'); b.type='button'; b.className='chip';
+      const on=cmpSel.includes(k);
+      b.setAttribute('aria-pressed',on);
+      b.disabled = !on && cmpSel.filter(x=>has(r,x)).length>=MAXSEL;
+      b.innerHTML=`<i style="${on?`background:var(--s${colorFor(k)});border-color:var(--s${colorFor(k)})`:''}"></i>${label} <span style="color:var(--muted)">${unit}</span>`;
+      b.addEventListener('click',()=>{
+        if (cmpSel.includes(k)){ cmpSel=cmpSel.filter(x=>x!==k); delete cmpColor[k]; }
+        else if (cmpSel.filter(x=>has(r,x)).length<MAXSEL){ cmpSel.push(k); colorFor(k); }
+        saveCmp(); renderCompare(RUNS[cur]);
+      });
+      row.appendChild(b);
+    }
+    host.appendChild(row);
+  }
+}
+function fillXY(r){
+  const opts = [...new Set(SIG.map(x=>x[4]))].map(g=>{
+    const it=SIG.filter(x=>x[4]===g && has(r,x[0])); if(!it.length) return '';
+    return `<optgroup label="${g}">`+it.map(([k,l,u])=>`<option value="${k}">${l} (${u})</option>`).join('')+'</optgroup>';
+  }).join('');
+  const sx=document.getElementById('sx'), sy=document.getElementById('sy');
+  sx.innerHTML=opts; sy.innerHTML=opts;
+  if (!has(r,xyX)) xyX='p'; if (!has(r,xyY)) xyY='ti3';
+  sx.value=xyX; sy.value=xyY;
+}
+function renderCompare(r){
+  cmpPlots.forEach(u=>u.destroy()); cmpPlots=[];
+  const host=document.getElementById('cmp-plot'); host.innerHTML='';
+  document.getElementById('m-time').setAttribute('aria-pressed',cmpMode==='time');
+  document.getElementById('m-xy').setAttribute('aria-pressed',cmpMode==='xy');
+  document.getElementById('cmp-time').hidden = cmpMode!=='time';
+  document.getElementById('cmp-xy').hidden = cmpMode!=='xy';
+  if (cmpMode==='xy'){ fillXY(r); drawScatter(r); return; }
+  cmpSel.forEach(colorFor);
+  buildPicker(r);
+  const sel=cmpSel.filter(k=>SIGM[k] && has(r,k));
+  if (!sel.length){ host.innerHTML='<div class="hint">Nessun segnale selezionato.</div>'; return; }
+  // one panel per unit, in selection order
+  const units=[...new Set(sel.map(k=>SIGM[k][2]))];
+  const W=Math.max(280, host.clientWidth-16);
+  const grid={stroke:css('--grid'),width:1}, axisCol=css('--muted');
+  units.forEach((unit,ui)=>{
+    const keys=sel.filter(k=>SIGM[k][2]===unit), last=ui===units.length-1;
+    const el=document.createElement('div'); el.className='panel';
+    const head=document.createElement('div'); head.className='ph';
+    head.innerHTML=`<span class="t">${unit}</span>`+keys.map(k=>`<span class="s"><i style="background:var(--s${colorFor(k)})"></i>${SIGM[k][1]} <b data-k="${k}">–</b></span>`).join('');
+    el.appendChild(head); host.appendChild(el);
+    const opts={
+      width:W, height:150+(last?28:0), legend:{show:false},
+      cursor:{y:false, sync:{key:'fe02'}, drag:{x:true,y:false,setScale:true}, points:{size:7}},
+      scales:{x:{time:false}, y:{auto:true}},
+      axes:[
+        {show:last, stroke:axisCol, grid, ticks:{stroke:css('--axis'),width:1,size:4}, font:`11px ${css('--font')}`, label:last?'tempo dall\'inizio del run (s)':null, labelSize:16, labelFont:`11px ${css('--font')}`, size:last?40:0},
+        {stroke:axisCol, grid, ticks:{show:false}, size:52, font:`11px ${css('--font')}`},
+      ],
+      series:[{}, ...keys.map(k=>({label:SIGM[k][1], stroke:css('--s'+colorFor(k)), width:1.5, points:{show:false}}))],
+      plugins:[eventsPlugin(r,{bands:false})],
+      hooks:{
+        setCursor:[u=>{ const i=u.cursor.idx; keys.forEach(k=>{ head.querySelector(`[data-k="${k}"]`).textContent = i==null?'–':fmt(r.d[k][i],SIGM[k][3]); }); }],
+        setScale:[(u,key)=>{ if (key!=='x'||syncing) return; syncing=true; const {min,max}=u.scales.x; allPlots().forEach(o=>{ if(o!==u) o.setScale('x',{min,max}); }); syncing=false; }],
+      },
+    };
+    const u=new uPlot(opts,[r.d.t, ...keys.map(k=>r.d[k])],el); u._fe02h=opts.height; cmpPlots.push(u);
+  });
+}
+
+function niceTicks(lo,hi,n){
+  if (!(hi>lo)){ hi=lo+1; }
+  const step0=(hi-lo)/n, mag=Math.pow(10,Math.floor(Math.log10(step0))), f=step0/mag;
+  const step=(f<1.5?1:f<3?2:f<7?5:10)*mag, out=[];
+  for (let v=Math.ceil(lo/step)*step; v<=hi+step*1e-9; v+=step) out.push(+v.toFixed(10));
+  return {ticks:out, step};
+}
+let scatterPts=[];
+function drawScatter(r){
+  const host=document.getElementById('cmp-plot');
+  let wrap=host.querySelector('.scatter');
+  if (!wrap){ host.innerHTML='<div class="scatter"><canvas aria-label="Grafico X-Y"></canvas><div class="tip" hidden></div></div>'; wrap=host.querySelector('.scatter'); bindScatter(wrap); }
+  const cv=wrap.querySelector('canvas'), dpr=devicePixelRatio||1;
+  const W=wrap.clientWidth, H=380; cv.width=W*dpr; cv.height=H*dpr;
+  const ctx=cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  const [kx,lx,ux,dx]=SIGM[xyX], [ky,ly,uy,dy]=SIGM[xyY];
+  const X=r.d[kx], Y=r.d[ky], T=r.d.t;
+  const pts=[]; for (let i=0;i<T.length;i++) if (X[i]!=null && Y[i]!=null) pts.push([X[i],Y[i],T[i]]);
+  const st=document.getElementById('xystat');
+  if (pts.length<3){ st.textContent='Dati insufficienti per questa coppia di segnali.'; scatterPts=[]; return; }
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity, sx=0,sy=0,sxx=0,syy=0,sxy=0;
+  for (const [x,y] of pts){ x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y); sx+=x;sy+=y;sxx+=x*x;syy+=y*y;sxy+=x*y; }
+  const n=pts.length, cov=sxy/n-(sx/n)*(sy/n), vx=sxx/n-(sx/n)**2, vy=syy/n-(sy/n)**2;
+  const rr = vx>0&&vy>0 ? cov/Math.sqrt(vx*vy) : NaN, slope = vx>0 ? cov/vx : NaN, icpt=sy/n-slope*sx/n;
+  st.textContent=`${fmt(n,0)} punti (più scuri = più avanti nel run) · correlazione r = ${fmt(rr,2)} · retta: pendenza ${fmt(slope,Math.abs(slope)<0.1?4:2)} ${uy}/${ux}`;
+  const tx=niceTicks(x0,x1,6), ty=niceTicks(y0,y1,5);
+  const ax0=Math.min(x0,tx.ticks[0]), ax1=Math.max(x1,tx.ticks[tx.ticks.length-1]);
+  const ay0=Math.min(y0,ty.ticks[0]), ay1=Math.max(y1,ty.ticks[ty.ticks.length-1]);
+  const L=56, R=12, Tp=10, B=44, pw=W-L-R, ph=H-Tp-B;
+  const px=x=>L+(x-ax0)/((ax1-ax0)||1)*pw, py=y=>Tp+ph-(y-ay0)/((ay1-ay0)||1)*ph;
+  ctx.font=`11px ${css('--font')}`; ctx.fillStyle=css('--muted'); ctx.strokeStyle=css('--grid'); ctx.lineWidth=1;
+  ctx.textAlign='center'; ctx.textBaseline='top';
+  for (const v of tx.ticks){ const x=Math.round(px(v))+.5; ctx.beginPath(); ctx.moveTo(x,Tp); ctx.lineTo(x,Tp+ph); ctx.stroke(); ctx.fillText(fmt(v,tx.step<1?(tx.step<0.1?2:1):0),x,Tp+ph+6); }
+  ctx.textAlign='right'; ctx.textBaseline='middle';
+  for (const v of ty.ticks){ const y=Math.round(py(v))+.5; ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(L+pw,y); ctx.stroke(); ctx.fillText(fmt(v,ty.step<1?(ty.step<0.1?2:1):0),L-6,y); }
+  ctx.fillStyle=css('--ink-2'); ctx.textAlign='center'; ctx.textBaseline='bottom'; ctx.fillText(`${lx} (${ux})`, L+pw/2, H-2);
+  ctx.save(); ctx.translate(12,Tp+ph/2); ctx.rotate(-Math.PI/2); ctx.textBaseline='top'; ctx.fillText(`${ly} (${uy})`,0,0); ctx.restore();
+  // points, coloured from light (start of run) to dark (end) in the series-1 hue
+  const c1=css('--s1');
+  ctx.fillStyle=c1;
+  const tmax=T[T.length-1]||1;
+  scatterPts=pts.map(([x,y,t])=>[px(x),py(y),x,y,t]);
+  for (const [X_,Y_,, ,t] of scatterPts){ ctx.globalAlpha=0.12+0.5*(t/tmax); ctx.beginPath(); ctx.arc(X_,Y_,2,0,6.283); ctx.fill(); }
+  ctx.globalAlpha=1;
+  if (isFinite(slope)){ ctx.strokeStyle=css('--s2'); ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(px(ax0),py(icpt+slope*ax0)); ctx.lineTo(px(ax1),py(icpt+slope*ax1)); ctx.save(); ctx.beginPath(); ctx.rect(L,Tp,pw,ph); ctx.clip(); ctx.beginPath(); ctx.moveTo(px(ax0),py(icpt+slope*ax0)); ctx.lineTo(px(ax1),py(icpt+slope*ax1)); ctx.stroke(); ctx.restore(); }
+  wrap._fmt={lx,ly,ux,uy,dx,dy,r};
+}
+function bindScatter(wrap){
+  const tip=wrap.querySelector('.tip'), cv=wrap.querySelector('canvas');
+  cv.addEventListener('mousemove',e=>{
+    const b=cv.getBoundingClientRect(), mx=e.clientX-b.left, my=e.clientY-b.top;
+    let best=null, bd=144;
+    for (const p of scatterPts){ const d=(p[0]-mx)**2+(p[1]-my)**2; if (d<bd){ bd=d; best=p; } }
+    if (!best){ tip.hidden=true; return; }
+    const f=wrap._fmt;
+    tip.innerHTML=`${f.lx}: <b>${fmt(best[2],f.dx)}</b> ${f.ux}<br>${f.ly}: <b>${fmt(best[3],f.dy)}</b> ${f.uy}<br><span style="color:var(--muted)">t = ${fmt(best[4],1)} s · ${clock(f.r.t0,best[4])}</span>`;
+    tip.hidden=false;
+    tip.style.left=Math.min(best[0]+12, wrap.clientWidth-tip.offsetWidth-4)+'px'; tip.style.top=Math.max(best[1]-tip.offsetHeight-8,0)+'px';
+  });
+  cv.addEventListener('mouseleave',()=>{ tip.hidden=true; });
+}
+document.getElementById('m-time').addEventListener('click',()=>{ cmpMode='time'; saveCmp(); renderCompare(RUNS[cur]); });
+document.getElementById('m-xy').addEventListener('click',()=>{ cmpMode='xy'; saveCmp(); document.getElementById('cmp-plot').innerHTML=''; renderCompare(RUNS[cur]); });
+document.getElementById('sx').addEventListener('change',e=>{ xyX=e.target.value; saveCmp(); drawScatter(RUNS[cur]); });
+document.getElementById('sy').addEventListener('change',e=>{ xyY=e.target.value; saveCmp(); drawScatter(RUNS[cur]); });
+
+
+// ---- GPS track (GoPro) ------------------------------------------------------------------
+let MAP=null;
+function mixHex(a,b,f){const p=h=>h.replace('#','').match(/../g).map(x=>parseInt(x,16));const A=p(a),B=p(b);
+  return '#'+A.map((v,i)=>Math.round(v+(B[i]-v)*f).toString(16).padStart(2,'0')).join('');}
+function drawMap(r){
+  const sec=document.getElementById('map');
+  if(!has(r,'lat')){sec.hidden=true; MAP=null; return;}
+  sec.hidden=false;
+  const c=document.getElementById('mapc'), dpr=devicePixelRatio||1, W=c.clientWidth, H=c.clientHeight;
+  c.width=W*dpr; c.height=H*dpr; const x=c.getContext('2d'); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,W,H);
+  const la=r.d.lat, lo=r.d.lon, v=r.d.gps, idx=[]; la.forEach((q,i)=>{ if(q!=null&&lo[i]!=null) idx.push(i); });
+  const lat0=la[idx[0]], k=Math.cos(lat0*Math.PI/180)*111320, M=111320;
+  const X=i=>(lo[i]-lo[idx[0]])*k, Y=i=>(la[i]-lat0)*M;
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; idx.forEach(i=>{x0=Math.min(x0,X(i));x1=Math.max(x1,X(i));y0=Math.min(y0,Y(i));y1=Math.max(y1,Y(i));});
+  const pad=16, sc=Math.min((W-2*pad)/Math.max(x1-x0,1),(H-2*pad)/Math.max(y1-y0,1));
+  const ox=pad+((W-2*pad)-(x1-x0)*sc)/2, oy=pad+((H-2*pad)-(y1-y0)*sc)/2;
+  const px=i=>ox+(X(i)-x0)*sc, py=i=>H-(oy+(Y(i)-y0)*sc);
+  const vmax=Math.max(...idx.map(i=>v[i]??0),1), lo_c=css('--grid'), hi_c=css('--s1');
+  const col=f=>/^#[0-9a-f]{6}$/i.test(lo_c)&&/^#[0-9a-f]{6}$/i.test(hi_c)?mixHex(lo_c,hi_c,Math.min(1,Math.max(0,f))):hi_c;
+  x.lineWidth=3; x.lineCap='round';
+  for(let n=1;n<idx.length;n++){const a=idx[n-1],b=idx[n]; if(b-a>3) continue;
+    x.strokeStyle=col(0.15+0.85*((v[b]??0)/vmax)); x.beginPath(); x.moveTo(px(a),py(a)); x.lineTo(px(b),py(b)); x.stroke();}
+  // scale bar
+  const m=[10,20,50,100,200,500].find(m=>m*sc>60)||500; x.strokeStyle=css('--muted'); x.lineWidth=1.5;
+  x.beginPath(); x.moveTo(pad,H-8); x.lineTo(pad+m*sc,H-8); x.stroke(); x.fillStyle=css('--muted'); x.font=`11px ${css('--font')}`; x.fillText(`${m} m`,pad+m*sc+6,H-4);
+  // lock-ups
+  if(document.getElementById('tg-lock').checked) (r.lock||[]).forEach(([t])=>{const i=r.d.t.findIndex(q=>q>=t); if(i>=0&&la[i]!=null){
+    x.fillStyle=css('--warn'); x.beginPath(); x.arc(px(i),py(i),4,0,7); x.fill();}});
+  MAP={r,px,py,img:x.getImageData(0,0,W*dpr,H*dpr),dpr};
+  document.getElementById('ramp').style.background=`linear-gradient(90deg,${col(0.15)},${col(1)})`;
+  document.getElementById('vhi').textContent=fmt(vmax,0);
+  const g=r.gopro&&r.gopro[0]; document.getElementById('mapstat').textContent = g ? `clip ${g.clip} · orologio logger = ora GPS ${g.offset_s>=0?'+':''}${fmt(g.offset_s,2)} s · scarto velocità ${fmt(g.rms_ms,2)} m/s` : '';
+}
+function mapCursor(i){
+  if(!MAP) return; const c=document.getElementById('mapc'), x=c.getContext('2d');
+  x.setTransform(1,0,0,1,0,0); x.putImageData(MAP.img,0,0); x.setTransform(MAP.dpr,0,0,MAP.dpr,0,0);
+  const r=MAP.r; if(i==null||r.d.lat[i]==null) return;
+  x.fillStyle=css('--ink'); x.strokeStyle=css('--surface'); x.lineWidth=2;
+  x.beginPath(); x.arc(MAP.px(i),MAP.py(i),6,0,7); x.fill(); x.stroke();
+}
+
+// ---- lap comparison ------------------------------------------------------------------------
+const LAPMAX=6; let lapSel={}, lapPlot=null, lapSig=(()=>{try{return localStorage.getItem('fe02-lapsig')||'v'}catch(e){return 'v'}})(), lapX='d';
+function lapSeries(r,L,key,xmode){
+  const t=r.d.t, gd=r.d.gd, xs=[], ys=[]; let d0=null;
+  for(let i=0;i<t.length;i++){ if(t[i]<L.a||t[i]>L.b) continue;
+    if(xmode==='d'){ if(gd[i]==null) continue; if(d0==null) d0=gd[i]; xs.push(gd[i]-d0); } else xs.push(t[i]-L.a);
+    ys.push(key==='__t' ? t[i]-L.a : r.d[key]?.[i] ?? null); }
+  return [xs,ys];
+}
+function interpAt(xs,ys,x){ // linear, null-safe, xs non-decreasing
+  let lo=0,hi=xs.length-1; if(hi<1||x<xs[0]||x>xs[hi]) return null;
+  while(hi-lo>1){const m=(lo+hi)>>1; if(xs[m]<=x) lo=m; else hi=m;}
+  const a=ys[lo],b=ys[hi]; if(a==null||b==null) return a??b;
+  const f=xs[hi]>xs[lo]?(x-xs[lo])/(xs[hi]-xs[lo]):0; return a+(b-a)*f;
+}
+function freeSlot(){ const used=new Set(Object.values(lapSel)); for(let k=1;k<=LAPMAX;k++) if(!used.has(k)) return k; return null; }
+function renderLaps(r){
+  const sec=document.getElementById('laps'); if(lapPlot){lapPlot.destroy(); lapPlot=null;}
+  const L=r.laps||[]; if(!L.length||!has(r,'gd')){ sec.hidden=true; return; } sec.hidden=false;
+  const best=L.reduce((a,b)=>b.time<a.time?b:a);
+  // default selection per run: best lap + last lap
+  if(lapSel._run!==DAY.date+'#'+r.run){ lapSel={_run:DAY.date+'#'+r.run}; lapSel[best.n]=1; const last=L[L.length-1]; if(last.n!==best.n) lapSel[last.n]=2; }
+  // signal list
+  const sel=document.getElementById('lsig');
+  sel.innerHTML='<option value="__dt">Δ tempo vs primo giro selezionato (s)</option>'+[...new Set(SIG.map(x=>x[4]))].map(g=>{
+    const it=SIG.filter(x=>x[4]===g && has(r,x[0])); if(!it.length) return '';
+    return `<optgroup label="${g}">`+it.map(([k,l,u])=>`<option value="${k}">${l} (${u})</option>`).join('')+'</optgroup>';}).join('');
+  if(lapSig!=='__dt' && !has(r,lapSig)) lapSig='v';
+  if(lapSig==='__dt' && lapX!=='d') lapX='d';
+  sel.value=lapSig; document.getElementById('lx').value=lapX;
+  // table
+  const tb=document.querySelector('#laptbl tbody'); tb.innerHTML='';
+  L.forEach(l=>{ const k=lapSel[l.n]; const tr=document.createElement('tr'); tr.setAttribute('aria-selected',!!k);
+    tr.innerHTML=`<td><span class="sw" style="${k?`background:var(--s${k})`:''}"></span></td><td>${l.n}${l.n===best.n?' <span class="best">★</span>':''}</td><td>${fmt(l.time,2)} s</td><td>${l.n===best.n?'–':'+'+fmt(l.time-best.time,2)+' s'}</td><td>${fmt(l.vmax,1)} km/h</td><td>${l.lockSX}</td><td>${l.lockDX}</td><td>${l.spin}</td><td data-lap="${l.n}">–</td>`;
+    tr.addEventListener('click',()=>{ if(lapSel[l.n]) delete lapSel[l.n]; else { const f=freeSlot(); if(f==null) return; lapSel[l.n]=f; } renderLaps(r); });
+    tb.appendChild(tr); });
+  const chosen=L.filter(l=>lapSel[l.n]).sort((a,b)=>lapSel[a.n]-lapSel[b.n]);
+  const host=document.getElementById('lap-plot'); host.innerHTML='';
+  if(!chosen.length){ host.innerHTML='<div class="hint">Nessun giro selezionato.</div>'; return; }
+  const sig = lapSig==='__dt' ? ['__dt','Δ tempo','s',2] : SIGM[lapSig];
+  const step = lapX==='d' ? 2 : 0.1;
+  const S=chosen.map(l=>lapSeries(r,l, lapSig==='__dt'?'__t':lapSig, lapX));
+  if(lapX==='d'){ // scale every lap to the reference (first selected) lap's length: driving lines differ by a few metres
+    const len=([xs])=>xs.length?xs[xs.length-1]:0, ref=len(S[0])||1;
+    S.forEach(sr=>{ const k=ref/(len(sr)||ref); sr[0]=sr[0].map(x=>x*k); });
+  }
+  const xmax=Math.max(...S.map(([xs])=>xs.length?xs[xs.length-1]:0));
+  const X=[]; for(let x=0;x<=xmax;x+=step) X.push(Math.round(x*100)/100);
+  let Y=S.map(([xs,ys])=>X.map(x=>interpAt(xs,ys,x)));
+  if(lapSig==='__dt'){ const ref=Y[0]; Y=Y.map(y=>y.map((v,i)=>v==null||ref[i]==null?null:v-ref[i])); }
+  const W=Math.max(280, host.clientWidth||document.getElementById('panels').clientWidth-16);
+  lapPlot=new uPlot({width:W,height:260,legend:{show:false},
+    cursor:{y:false,drag:{x:true,y:false,setScale:true},points:{size:7}},
+    scales:{x:{time:false}},
+    axes:[{stroke:css('--muted'),grid:{stroke:css('--grid'),width:1},font:`11px ${css('--font')}`,label:lapX==='d'?'distanza nel giro (m)':'tempo nel giro (s)',labelSize:16,labelFont:`11px ${css('--font')}`},
+          {stroke:css('--muted'),grid:{stroke:css('--grid'),width:1},font:`11px ${css('--font')}`,label:`${sig[1]} (${sig[2]})`,labelSize:16,labelFont:`11px ${css('--font')}`,size:56}],
+    series:[{}, ...chosen.map(l=>({label:'Giro '+l.n,stroke:css('--s'+lapSel[l.n]),width:1.6,spanGaps:false,points:{show:false}}))],
+    hooks:{setCursor:[u=>{const i=u.cursor.idx; chosen.forEach((l,j)=>{const c=tb.querySelector(`[data-lap="${l.n}"]`); if(c) c.textContent=i==null?'–':`${fmt(Y[j][i],sig[3]??1)} ${sig[2]}`;});
+      L.filter(l=>!lapSel[l.n]).forEach(l=>{const c=tb.querySelector(`[data-lap="${l.n}"]`); if(c) c.textContent='–';});}]}
+  },[X,...Y],host);
+}
+document.getElementById('lsig').addEventListener('change',e=>{ lapSig=e.target.value; try{localStorage.setItem('fe02-lapsig',lapSig)}catch(_){}; if(lapSig==='__dt') lapX='d'; renderLaps(RUNS[cur]); });
+document.getElementById('lx').addEventListener('change',e=>{ lapX=e.target.value; if(lapSig==='__dt'&&lapX==='t'){ lapSig='v'; } renderLaps(RUNS[cur]); });
+
+// ---- Ask Claude about the telemetry (sample capability) ------------------------------------
+const ASK_RULES = `Sei l'ingegnere dati del team Ferrara Squadra Corse e rispondi a domande sulla telemetria della vettura Formula Student elettrica FE-02, usando SOLO i dati che leggi con gli strumenti della pagina. Rispondi nella lingua della domanda (di solito italiano), in modo conciso e concreto: numeri con unità, orari (hh:mm:ss) e secondi dall'inizio del run. Se un dato non c'è, dillo; non inventare valori.
+
+Vettura e convenzioni:
+- Trazione solo posteriore: INV3 = motore/ruota posteriore SINISTRA, INV4 = posteriore DESTRA; INV1/INV2 = anteriori, non trainati (velocità veicolo = media ruote anteriori). Rapporto 14,5, raggio di rotolamento 0,231 m, massa 380,3 kg con pilota.
+- Coppia alla ruota dalla corrente di coppia AMK (100 % del limite = 10,9 Nm per motore ≈ 158 Nm alla ruota), incertezza ±7 %. Rigenerazione sempre OFF.
+- Freno (byte 0x2FE) disponibile dal 14/11; a pedale rilasciato legge ≈ 9 %. APPS in %. La velocità che la VCU invia in 0x2FE è in m/s (non km/h).
+- Bloccaggio: ruota posteriore < 15 % della più veloce per ≥ 50 ms; pattinamento: posteriore > 30 % sopra l'anteriore.
+- Termocoppie PicoLog (1 Hz, orologio del portatile): carcasse dei riduttori (tcAS/tcAD/tcPS/tcPD), scatola servizi, linea freno post. DX (tcBrk).
+- GPS GoPro (dove presente): velocità 'gps', posizione, giri (linea sul rettilineo principale, verso nord). Il tracciato ha tornanti a sinistra (senso antiorario): la ruota post. SX è l'interna.
+- BMS HV: SOC stimato da tensione cella; BMS LV: SOC lineare sulla tensione media (3,0-4,2 V).
+
+Fatti noti dall'analisi (REPORT): 14/11 run 8 - blocco del riduttore posteriore SX alle 12:33:57.25 a freno rilasciato, 1,6 s dopo un doppio bloccaggio delle ruote posteriori a 54 km/h; le posteriori bloccano già da ≈0,3 g di frenata (troppo freno al posteriore), la SX molto più spesso; buchi nel comando di coppia della VCU a pedale 22-25/47-50/72-75 % (bug LUT APPS) causano picchi di coppia negativa di −30 Nm; 08/11: 3 fault inverter (3587) quando la VCU smette di inviare i setpoint; la VCU sparisce da CAN2 per ≈4,5 s più volte.
+
+Strumenti: chiama list_runs per orientarti; signal_stats per massimi/medie (con istanti); get_signal per l'andamento (campioni ridotti); get_events per bloccaggi, pattinamenti, fault; get_laps per i giri; show_on_page per portare la pagina sul run e sull'intervallo di cui parli quando aiuta il lettore. Non chiamare strumenti inutili.`;
+
+let askTurns=[], askCtl=null, askSample=null, askTools=false;
+const SIGLIST = () => SIG.map(([k,l,u])=>({key:k,label:l,unit:u}));
+async function dayData(date){
+  if(!date || date===DAY.date) return DAY;
+  const info=DAYS.find(d=>d.date===date); if(!info) throw new Error(`Giorno ${date} non disponibile. Giorni: ${DAYS.map(d=>d.date).join(', ')}`);
+  return cache[info.date] || (cache[info.date]=await loadJSON(info.file));
+}
+async function pickRun(args){
+  const D=await dayData(args.date? String(args.date):null);
+  const n=args.run==null? (D===DAY? RUNS[cur].run : D.runs[D.runs.length-1].run) : Number(args.run);
+  const r=D.runs.find(x=>x.run===n); if(!r) throw new Error(`Run ${n} non trovato il ${D.date}. Run: ${D.runs.map(x=>x.run).join(', ')}`);
+  return [D,r];
+}
+const tclk = (r,s) => clock(r.t0,s);
+function winIdx(r,a,b){ const t=r.d.t; const lo=a==null?0:t.findIndex(x=>x>=Number(a)); let hi=b==null?t.length-1:t.length-1; if(b!=null){ while(hi>0&&t[hi]>Number(b)) hi--; } return [Math.max(0,lo),hi]; }
+const ASK_TOOLS = [
+  {name:'list_runs', description:'Elenca i giorni di test disponibili e i run in movimento del giorno indicato (default: quello mostrato), con orari, distanza, v max, potenza/corrente di picco, SOC, cella min, temperature max, bloccaggi, pattinamenti, fault, giri, GoPro. Indica anche il run mostrato ora e i segnali disponibili.',
+   inputSchema:{type:'object',properties:{date:{type:'string',description:'YYYY-MM-DD'}}},
+   execute: async a => { const D=await dayData(a.date?String(a.date):null);
+     return {days:DAYS.map(d=>d.date), date:D.date, shown:{date:DAY.date, run:RUNS[cur].run},
+       runs:D.runs.map(r=>({run:r.run,start:r.start,end:r.end,dur_s:r.dur,dist_m:r.dist,vmax_kmh:r.vmax,ppk_kW:r.ppk,ipk_A:r.ipk,soc:[r.soc0,r.soc1],cell_min_V:r.cmin,motor_max_C:r.tmot,igbt_max_C:r.tigbt,
+         rear_locks:r.nlock,spins:r.nspin,faults:r.faults.map((f,k)=>tclk(r,f)+(r.fault_codes?.[k]?.length?` (${r.fault_codes[k].join('/')})`:'')),laps:(r.laps||[]).length,gopro:r.gopro?.[0]?.clip||null,
+         wheel_torque_peak_Nm:r.wt?{rear_left:r.wt.peak3,rear_right:r.wt.peak4}:null, lv:r.lv||null, thermocouples_max_C:r.tc_max?Object.fromEntries(Object.entries(r.tc_max).map(([k,v])=>[({tcAS:'riduttore ant. SX',tcAD:'riduttore ant. DX',tcPS:'riduttore post. SX',tcPD:'riduttore post. DX',tbS:'scatola servizi SX',tbD:'scatola servizi DX',tcBrk:'linea freno post. DX'})[k]||k,v])):null})),
+       signals:SIGLIST().filter(s=>D.runs.some(r=>has(r,s.key)))}; }},
+  {name:'signal_stats', description:'Statistiche di uno o più segnali in un run (default: run mostrato), opzionalmente in una finestra di tempo (secondi dall\'inizio del run): min, max, media, istanti di min e max (s e orario), numero di campioni (10 Hz).',
+   inputSchema:{type:'object',properties:{keys:{type:'array',items:{type:'string'}},date:{type:'string'},run:{type:'number'},from_s:{type:'number'},to_s:{type:'number'}},required:['keys']},
+   execute: async a => { const [D,r]=await pickRun(a); const [lo,hi]=winIdx(r,a.from_s,a.to_s); const out={date:D.date,run:r.run,window_s:[r.d.t[lo],r.d.t[hi]]};
+     for(const k of [].concat(a.keys||[]).map(String)){ const y=r.d[k]; if(!Array.isArray(y)){out[k]='non disponibile'; continue;}
+       let mn=Infinity,mx=-Infinity,imn=-1,imx=-1,s=0,n=0; for(let i=lo;i<=hi;i++){const v=y[i]; if(v==null) continue; n++; s+=v; if(v<mn){mn=v;imn=i} if(v>mx){mx=v;imx=i}}
+       out[k]= n? {unit:SIGM[k]?.[2]||'',min:mn,t_min_s:r.d.t[imn],clock_min:tclk(r,r.d.t[imn]),max:mx,t_max_s:r.d.t[imx],clock_max:tclk(r,r.d.t[imx]),mean:+(s/n).toFixed(3),n} : 'nessun dato nella finestra'; }
+     return out; }},
+  {name:'get_signal', description:'Andamento di un segnale (o più, stesso istante) in una finestra di tempo, ridotto a max_points campioni (default 120, max 400) prendendo il valore medio di ogni intervallo. Tempi in secondi dall\'inizio del run.',
+   inputSchema:{type:'object',properties:{keys:{type:'array',items:{type:'string'}},date:{type:'string'},run:{type:'number'},from_s:{type:'number'},to_s:{type:'number'},max_points:{type:'number'}},required:['keys']},
+   execute: async a => { const [D,r]=await pickRun(a); const [lo,hi]=winIdx(r,a.from_s,a.to_s); const keys=[].concat(a.keys||[]).map(String).filter(k=>Array.isArray(r.d[k])).slice(0,6);
+     if(!keys.length) throw new Error('Nessuno dei segnali richiesti è disponibile in questo run.');
+     const np=Math.max(10,Math.min(400,Number(a.max_points)||120)), N=hi-lo+1, step=Math.max(1,Math.ceil(N/np)); const rows=[];
+     for(let i=lo;i<=hi;i+=step){ const row=[r.d.t[i]]; for(const k of keys){ let s=0,n=0; for(let j=i;j<Math.min(i+step,hi+1);j++){const v=r.d[k][j]; if(v!=null){s+=v;n++}} row.push(n?+(s/n).toFixed(3):null);} rows.push(row); }
+     return {date:D.date,run:r.run,start_clock:r.start,columns:['t_s',...keys],units:keys.map(k=>SIGM[k]?.[2]||''),step_s:+(step*0.1).toFixed(2),rows}; }},
+  {name:'get_events', description:'Eventi di un run: bloccaggi ruota posteriore (inizio s/orario, durata, ruota SX/DX), pattinamenti, fault inverter con codici.',
+   inputSchema:{type:'object',properties:{date:{type:'string'},run:{type:'number'}}},
+   execute: async a => { const [D,r]=await pickRun(a); const w=n=>n===3?'post. SX (INV3)':n===4?'post. DX (INV4)':'INV'+n;
+     return {date:D.date,run:r.run,lockups:(r.lock||[]).map(([t,d,n])=>({t_s:t,clock:tclk(r,t),dur_s:d,wheel:w(n)})),spins:(r.spin||[]).map(([t,d,n])=>({t_s:t,clock:tclk(r,t),dur_s:d,wheel:w(n)})),
+       faults:r.faults.map((f,k)=>({t_s:f,clock:tclk(r,f),codes:r.fault_codes?.[k]||[]}))}; }},
+  {name:'get_laps', description:'Giri del run dalla GPS GoPro: numero, inizio/fine (s dall\'inizio run), tempo, distanza, v max, bloccaggi SX/DX, pattinamenti. Vuoto se il run non ha video GoPro.',
+   inputSchema:{type:'object',properties:{date:{type:'string'},run:{type:'number'}}},
+   execute: async a => { const [D,r]=await pickRun(a); return {date:D.date,run:r.run,gopro:r.gopro||null,laps:(r.laps||[]).map(l=>({...l,start_clock:tclk(r,l.a)}))}; }},
+  {name:'show_on_page', description:'Porta la pagina sul giorno/run indicato e, se dati, fa lo zoom dei grafici sulla finestra from_s..to_s (secondi dall\'inizio del run), così il lettore vede ciò di cui parli.',
+   inputSchema:{type:'object',properties:{date:{type:'string'},run:{type:'number'},from_s:{type:'number'},to_s:{type:'number'}}},
+   execute: async a => { if(a.date && String(a.date)!==DAY.date){ await selectDay(String(a.date)); }
+     if(a.run!=null){ const k=RUNS.findIndex(x=>x.run===Number(a.run)); if(k<0) throw new Error('Run non trovato'); if(k!==cur){ cur=k; store('fe02-run-'+DAY.date, RUNS[k].run); render(); } }
+     if(a.from_s!=null && a.to_s!=null){ const min=Number(a.from_s), max=Number(a.to_s); syncing=true; allPlots().forEach(u=>u.setScale('x',{min,max})); syncing=false; }
+     return {shown:{date:DAY.date,run:RUNS[cur].run}}; }},
+];
+function askMd(s){ // tiny, safe markdown: escape, **bold**, `code`, bullets, line breaks
+  const e=s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+  return e.replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>').replace(/^#{1,4} (.*)$/gm,'<b>$1</b>').replace(/^[-•] /gm,'• ').replace(/\n/g,'<br>');
+}
+function askBubble(role, html){ const d=document.createElement('div'); d.className='msg '+role; d.innerHTML=html; const log=document.getElementById('ask-log'); log.appendChild(d); log.scrollTop=log.scrollHeight; return d; }
+const ASK_ERR = {rate_limited:'Troppe richieste o limite di utilizzo raggiunto: riprova più tardi.', session_expired:'Sessione scaduta: accedi di nuovo a Claude.', refused:'Claude non ha risposto a questa domanda: prova a riformularla.', empty_completion:'Nessuna risposta: prova a chiedere qualcosa di più semplice.', prompt_too_large:'Domanda o conversazione troppo lunga: usa "Nuova conversazione".'};
+async function askSend(q){
+  q=(q||'').trim(); if(!q || askCtl) return;
+  const box=document.getElementById('ask-q'); box.value='';
+  askBubble('user', askMd(q));
+  const shown=`[Contesto pagina: giorno ${DAY.date}, run ${RUNS[cur].run} (${RUNS[cur].start}–${RUNS[cur].end}) mostrato ora.]`;
+  let context='';
+  if(!askTools){ // no page tools in this view: put a compact summary in the prompt
+    context='\n\nDati del run mostrato (nessuno strumento disponibile):\n'+JSON.stringify({summary:Object.fromEntries(Object.entries(RUNS[cur]).filter(([k])=>!['d','lock','spin'].includes(k))),
+      lockups:RUNS[cur].lock, spins:RUNS[cur].spin});
+  }
+  askTurns.push({role:'user',content:shown+'\n'+q+context});
+  const out=askBubble('assistant','<span class="hint">Sto pensando…</span>');
+  const st=document.getElementById('ask-status'); st.textContent='';
+  askCtl=new AbortController(); document.getElementById('ask-stop').hidden=false; document.getElementById('ask-send').disabled=true;
+  const tools = askTools ? ASK_TOOLS.map(t=>({...t, execute: async (inp,ctx)=>{ st.textContent=`Legge i dati: ${t.name.replace('_',' ')}…`; return t.execute(inp||{},ctx); }})) : undefined;
+  try{
+    const res=await askSample([{role:'user',content:ASK_RULES}, ...askTurns.slice(-12)], {signal:askCtl.signal, cache:false, tools,
+      onText:({text})=>{ out.innerHTML=askMd(text); document.getElementById('ask-log').scrollTop=1e9; }});
+    askTurns.push({role:'assistant',content:res.text});
+    if(res.truncated) askBubble('note','Risposta interrotta per lunghezza: chiedi qualcosa di più specifico.');
+  }catch(e){
+    if(e.code==='not_granted'||e.code==='sampling_disabled'||e.code==='not_declared'||e.code==='capability_disabled'){ document.getElementById('ask').hidden=true; return; }
+    if(e.code==='refused') out.remove(); else out.innerHTML = e.text ? askMd(e.text)+'<br><span class="hint">(interrotta)</span>' : '';
+    if(e.code!=='cancelled') askBubble('note', ASK_ERR[e.code] || 'Errore di comunicazione con Claude: riprova.');
+    if(!e.text && out.innerHTML==='') out.remove();
+    askTurns.pop();
+  }finally{
+    askCtl=null; st.textContent=''; document.getElementById('ask-stop').hidden=true; document.getElementById('ask-send').disabled=false;
+  }
+}
+(async()=>{
+  const sample = window.claude?.use ? await window.claude.use("sample").catch(()=>null) : null;
+  if(!sample) return;               // not offered in this view: keep the section hidden
+  askSample=sample;
+  const lim=await sample.limits().catch(()=>null); askTools=!!lim?.tools;
+  document.getElementById('ask').hidden=false;
+  document.getElementById('ask-form').addEventListener('submit',e=>{e.preventDefault(); askSend(document.getElementById('ask-q').value);});
+  document.getElementById('ask-q').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){ e.preventDefault(); askSend(e.target.value);} });
+  document.getElementById('ask-stop').addEventListener('click',()=>askCtl?.abort());
+  document.getElementById('ask-new').addEventListener('click',()=>{ askCtl?.abort(); askTurns=[]; document.getElementById('ask-log').innerHTML=''; });
+  document.querySelectorAll('#ask-sugg button').forEach(b=>b.addEventListener('click',()=>askSend(b.textContent)));
+})();
+
+const IDLE='Passa sul grafico per leggere i valori · trascina per zoomare · doppio clic per tornare all\'intero run';
+function render(){
+  if (!RUNS.length) return;
+  const r=RUNS[cur]; stats(r);
+  plots.forEach(u=>u.destroy()); plots=[];
+  renderCompare(r);
+  drawMap(r);
+  renderLaps(r);
+  const host=document.getElementById('panels'); host.innerHTML='';
+  document.getElementById('cursor-read').textContent=IDLE;
+  const W=Math.max(280, host.clientWidth-16);
+  const grid={stroke:css('--grid'),width:1}, axisCol=css('--muted');
+  const VIS = PANELS.filter(p=>p.s.some(([k])=>Array.isArray(r.d[k]) && r.d[k].some(v=>v!=null)));
+  const MISSING = PANELS.filter(p=>['ia','ig','ie','ist','igp'].includes(p.id) && !VIS.includes(p));
+  if (MISSING.length){
+    const m=document.createElement('div'); m.className='panel nodata';
+    m.innerHTML=`<div class="ph"><span class="t">Sensori senza dati in questo run</span></div>`+
+      `<ul>${MISSING.map(p=>`<li><b>${p.title}</b> <span>(${p.unit})</span></li>`).join('')}</ul>`+
+      `<p class="note">La VCU (codice del 14/11) prepara IMU, sterzo e velocità GPS sui messaggi 0x670 / 0x674 / 0x678, ma non li trasmette: <code>initCan2()</code> chiama <code>CAN_2.setMaxMB(2)</code> e abilita solo le mailbox 0-1, mentre l'invio usa le mailbox 2-4. Con <code>setMaxMB(5)</code> questi grafici compaiono qui automaticamente dal prossimo test.</p>`;
+    host.appendChild(m);
+  }
+  VIS.forEach((p,pi)=>{
+    const el=document.createElement('div'); el.className='panel';
+    const head=document.createElement('div'); head.className='ph';
+    p = {...p, s:p.s.filter(([k])=>has(r,k))};
+    head.innerHTML=`<span class="t">${p.title} <span>(${p.unit})</span></span>` + p.s.map(([k,name,c])=>
+      p.s.length>1 ? `<span class="s"><i style="background:var(--s${c})"></i>${name} <b data-k="${k}">–</b></span>` : `<span class="s"><b data-k="${k}">–</b></span>`).join('');
+    el.appendChild(head); host.appendChild(el);
+    const data=[r.d.t, ...p.s.map(([k])=>r.d[k])];
+    const last = pi===VIS.length-1;
+    const opts={
+      width:W, height:p.h + (last?28:0),
+      legend:{show:false},
+      cursor:{y:false, sync:{key:'fe02'}, drag:{x:true,y:false,setScale:true}, points:{size:7}},
+      scales:{x:{time:false}, y: p.range?{range:p.range}:{auto:true}},
+      axes:[
+        {show:last, stroke:axisCol, grid, ticks:{stroke:css('--axis'),width:1,size:4}, font:`11px ${css('--font')}`, label: last?'tempo dall\'inizio del run (s)':null, labelSize:16, labelFont:`11px ${css('--font')}`, size:last?40:0},
+        {stroke:axisCol, grid, ticks:{show:false}, size:48, font:`11px ${css('--font')}`},
+      ],
+      series:[{}, ...p.s.map(([k,name,c])=>({label:name, stroke:css('--s'+c), width:1.5, spanGaps:false, points:{show:false}}))],
+      plugins:[eventsPlugin(r,p)],
+      hooks:{
+        setCursor:[u=>{
+          const i=u.cursor.idx;
+          p.s.forEach(([k,,,d])=>{ const b=head.querySelector(`[data-k="${k}"]`); b.textContent = i==null?'–':fmt(r.d[k][i],d); });
+          if (pi===0){ document.getElementById('cursor-read').textContent = i==null ? IDLE : `t = ${fmt(r.d.t[i],1)} s · ore ${clock(r.t0,r.d.t[i])}`; mapCursor(i); }
+        }],
+        setScale:[(u,key)=>{
+          if (key!=='x'||syncing) return; syncing=true;
+          const {min,max}=u.scales.x; allPlots().forEach(o=>{ if(o!==u) o.setScale('x',{min,max}); }); syncing=false;
+        }],
+      },
+    };
+    const u=new uPlot(opts,data,el); u._fe02h=opts.height; plots.push(u);
+  });
+}
+
+['tg-lock','tg-spin'].forEach(id=>document.getElementById(id).addEventListener('change',()=>{plots.forEach(u=>u.redraw(false)); if(RUNS.length) drawMap(RUNS[cur]);}));
+let rt; new ResizeObserver(()=>{clearTimeout(rt); rt=setTimeout(()=>{
+  const W=Math.max(280, document.getElementById('panels').clientWidth-16);
+  allPlots().forEach(u=>u.setSize({width:W,height:u._fe02h}));
+  if (cmpMode==='xy' && RUNS.length) drawScatter(RUNS[cur]);
+  if (RUNS.length) { drawMap(RUNS[cur]); renderLaps(RUNS[cur]); }
+},120);}).observe(document.getElementById('panels'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',render);
+new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+daySel.addEventListener('change',()=>selectDay(daySel.value));
+window.addEventListener('hashchange',()=>{ const h=location.hash.slice(1); if (DAY && h && h!==DAY.date && DAYS.some(d=>d.date===h)) selectDay(h); });
+
+(async()=>{
+  try { DAYS=(await loadJSON('data/index.json')).days; }
+  catch(e){ setStatus(`Impossibile caricare l'elenco delle giornate (${e.message}). Ricarica la pagina.`); return; }
+  if (!DAYS.length){ setStatus('Nessuna giornata di test con run in movimento.'); return; }
+  daySel.innerHTML = DAYS.map(d=>`<option value="${d.date}">${itDate(d.date)} · ${d.runs.length} run</option>`).join('');
+  const h=location.hash.slice(1);
+  selectDay(DAYS.some(d=>d.date===h) ? h : DAYS[DAYS.length-1].date);
+})();
+})();
+</script>
