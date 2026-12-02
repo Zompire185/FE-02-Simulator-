@@ -3,7 +3,7 @@ Data Analysis of dato obtained from tests/runs with the FE-02
 
 ## Layout
 
-One folder per test day (`YYYY-MM-DD/`). `CAN_pit/` holds the pit-side CAN logs, the same files as on `main`/`Raw-data`; `GoPro/` holds the camera telemetry.
+One folder per test day (`YYYY-MM-DD/`). `CAN_pit/` holds the pit-side CAN logs, the same files as on `main`; `GoPro/` holds the camera telemetry.
 
 ## GoPro (HERO8) telemetry
 

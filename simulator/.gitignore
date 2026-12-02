@@ -1,4 +1,4 @@
-# Raw/extracted logs (fetched from the Raw-data / main branches by scripts/fetch_data.sh)
+# Raw/extracted logs (fetched from the can-logs-vehicle / main branches by scripts/fetch_data.sh)
 data/
 # Decoded intermediate outputs (regenerate with scripts/analyze.py)
 out/

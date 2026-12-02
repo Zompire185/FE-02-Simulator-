@@ -4,14 +4,14 @@ One copy of every unique file on the raw-log branches of `Zompire185/FE-02-Data-
 in a folder named after the branch it came from. Files were compared by content (git blob hash),
 so a file that exists on several branches, or already exists elsewhere in `simulator/`, is stored once.
 
-| Folder | Source branch (identical twin) | Content |
+| Folder | Source branch | Content |
 |---|---|---|
 | `main/` | `main` | Pit-side telemetry CAN logs 2026-11-08, pit + vehicle logs 2026-11-14 |
-| `can-logs-vehicle/` | `can-logs-vehicle` (= `Raw-data`) | On-car CAN logger, 2026-11-08 |
-| `firmware/` | `firmware` (= `Codes`) | VCU, BMS, PDU, dashboard firmware, CAN Log Decode.pdf |
-| `picolog-temperatures/` | `picolog-temperatures` (= `Temps`) | PicoLog TC-08 thermocouple captures |
-| `lv-bms-logs/` | `lv-bms-logs` (= `LV-BMS-Logs`) | LV battery BMS serial logs |
-| `gopro-telemetry/` | `gopro-telemetry` (= `Dati-Go-Pro-Ricky`) | GoPro telemetry archives |
+| `can-logs-vehicle/` | `can-logs-vehicle` | On-car CAN logger, 2026-11-08 |
+| `firmware/` | `firmware` | VCU, BMS, PDU, dashboard firmware, CAN Log Decode.pdf |
+| `picolog-temperatures/` | `picolog-temperatures` | PicoLog TC-08 thermocouple captures |
+| `lv-bms-logs/` | `lv-bms-logs` | LV battery BMS serial logs |
+| `gopro-telemetry/` | `gopro-telemetry` | GoPro telemetry archives |
 
 ## Duplicates not copied again
 
