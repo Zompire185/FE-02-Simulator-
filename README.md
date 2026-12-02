@@ -20,3 +20,8 @@ its value comes from.
 ## Branches
 
 There is one branch, which is also the default branch. All the work above is on it.
+
+## Working on this repository with Claude
+
+[`CLAUDE.md`](CLAUDE.md) holds the rules Claude Code follows here: descriptive branch names, and the
+README updated after every piece of work.
